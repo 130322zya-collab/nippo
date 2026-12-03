@@ -1,0 +1,1531 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#22282d">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="まちづくり">
+<link rel="apple-touch-icon" href="../assets/icon-kantoku-180.png">
+<title>濱崎組 まちづくり</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 社内の現場監督が毎朝ひらく、かわいくて少しリアルな箱庭ゲーム
+   IDEA: 何もない土地に、濱崎組が建てた順に家が並び町になっていく
+   PICTURE: 画面いっぱいの3Dの町。城山・石手川・瀬戸内の海、建っていく家
+   COLOUR/TYPE: 監督日報と同じ 藍 #1f4a73・檜 #d4ad6e・墨。BIZ UDPGothic
+   LAYOUT: 上にHUD、下に現場カードと時間の帯。家をタップで詳細シート */
+:root{color-scheme:light dark;
+  --navy:#1f4a73;--navy2:#163a5c;--mikan:#f08a24;--red:#d64532;--green:#2f8a57;--yellow:#e8b21c;
+  --panel:light-dark(rgba(255,255,255,.96),rgba(20,28,40,.95));
+  --panel2:light-dark(#f3f5f7,#243142);
+  --ink:light-dark(#1d232a,#eef2f6);--sub:light-dark(#5b6670,#a9b6c3);--line:light-dark(#dfe4e8,#34455a);
+  --shadow:0 6px 24px rgba(10,30,50,.18),0 1px 3px rgba(10,30,50,.12);
+  --safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd0f0;color:var(--ink);
+  font:15px/1.5 "BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mikan);outline-offset:2px}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;transform:translate(-50%,-100%);pointer-events:auto;white-space:nowrap;
+  background:var(--panel);border-radius:999px;padding:4px 10px 4px 6px;font-size:13px;font-weight:700;box-shadow:var(--shadow);
+  display:flex;align-items:center;gap:6px;transition:opacity .2s;cursor:pointer}
+.lb::after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:inherit;transform:translateX(-50%) rotate(45deg);border-radius:2px;z-index:-1}
+.lb .dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:900;background:var(--navy)}
+.lb .st{font-weight:500;color:var(--sub);font-size:12px}
+.lb.done{padding:3px 9px;font-size:12px}.lb.done .dot{display:none}
+.lb.warn .dot{background:var(--mikan)}
+.lb.sel{outline:3px solid var(--mikan)}
+.lb .tag{background:var(--mikan);color:#fff;border-radius:6px;padding:0 5px;font-size:11px}
+.place{position:absolute;left:0;top:0;font-weight:900;font-size:14px;color:#24343f;text-shadow:0 0 3px #fff,0 0 6px #fff,0 0 10px rgba(255,255,255,.8);white-space:nowrap;pointer-events:none;transition:opacity .3s;letter-spacing:.04em}
+.place.water{color:#1c4f78;font-weight:700;font-style:italic}
+.lb.cmp .st,.lb.cmp .tag{display:none}
+.lb.mini{padding:0;width:16px;height:16px;border-radius:50%;background:var(--navy);border:2.5px solid #fff;font-size:0;gap:0}
+.lb.mini *{display:none}.lb.mini::after{display:none}
+#placebar{position:fixed;left:50%;top:calc(var(--safeT) + 72px);transform:translateX(-50%);z-index:35;background:var(--mikan);color:#fff;border-radius:16px;box-shadow:var(--shadow);padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;white-space:nowrap}
+#placebar.show{display:flex}#placebar b{font-size:15px}#placebar span{font-size:13px;opacity:.9}#placebar .btn{min-height:38px;background:#fff;color:var(--mikan);font-size:13px}
+/* 下のナビ（監督日報と同じ形） */
+.knav{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:2px solid #1f2428;padding-bottom:var(--safeB);font-family:"BIZ UDPGothic",sans-serif}
+.knav-in{max-width:640px;margin:0 auto;display:flex}
+.knav button{flex:1;min-width:0;height:62px;color:#7a838b;font:700 12px "BIZ UDPGothic",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+.knav svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.knav .on{color:#fff;background:#1f4a73}
+.knav button{position:relative}.knav .dot{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:2px;background:#b3302a;color:#fff;font-size:11px;line-height:18px;padding:0 4px}
+#kpanel{position:fixed;left:0;right:0;top:0;bottom:calc(64px + var(--safeB));z-index:44;background:#eceee9;display:none;flex-direction:column}
+body.kopen #kpanel{display:flex}
+body.kopen #hud,body.kopen #bottom,body.kopen #labels,body.kopen #toasts{visibility:hidden}
+.kbar{flex:none;display:flex;align-items:center;gap:10px;padding:calc(var(--safeT) + 6px) 10px 6px;background:#22282d;color:#fff}
+.kbar button{display:flex;align-items:center;gap:4px;height:40px;padding:0 12px 0 6px;border:1.5px solid rgba(255,255,255,.4);border-radius:4px;color:#fff;font:700 14px "BIZ UDPGothic",sans-serif}
+.kbar svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.kbar b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kbody{flex:1;position:relative;overflow:hidden}
+#kbody iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#eceee9}
+.kdemo{padding:22px 18px;max-width:560px;margin:0 auto;color:#1f2428;font-family:"BIZ UDPGothic",sans-serif;line-height:1.7}
+.kdemo h3{margin:0 0 8px;font-size:20px}.kdemo .bd2{background:#fff;border-top:2px solid #1f2428;padding:14px;margin-top:14px}
+/* HUD */
+#hud{position:fixed;top:calc(var(--safeT) + 10px);left:10px;right:10px;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;pointer-events:none}
+#hud>*{pointer-events:auto}
+.brand{background:var(--navy);color:#fff;border-radius:16px;padding:8px 14px 8px 10px;display:flex;gap:10px;align-items:center;box-shadow:var(--shadow)}
+.brand svg{flex:none}
+.brand b{display:block;font-size:16px;font-weight:900;letter-spacing:.02em;line-height:1.2}
+.brand small{display:block;font-size:12px;opacity:.85;line-height:1.3}
+.brand .mode{display:inline-block;margin-right:6px;font-size:10px;background:rgba(255,255,255,.18);border-radius:6px;padding:0 6px;vertical-align:2px}
+.right{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end}
+.stats{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.chip{background:var(--panel);border-radius:12px;padding:6px 11px;box-shadow:var(--shadow);display:flex;align-items:baseline;gap:5px;font-size:12px;color:var(--sub);white-space:nowrap}
+.chip b{font-size:18px;color:var(--ink);font-weight:900}
+.chip.o b{color:var(--mikan)}
+.chip.wx{align-items:center}.chip .wi{width:20px;height:20px;display:inline-block}.chip .wi svg{width:20px;height:20px;fill:none;stroke:#3d6f9e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn{width:46px;height:46px;border-radius:14px;background:var(--panel);box-shadow:var(--shadow);display:grid;place-items:center;position:relative;flex:none}
+.ibtn svg{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ibtn.on{background:var(--navy)}.ibtn.on svg{stroke:#fff}
+.ibtn .badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center;padding:0 5px;border:2px solid var(--panel)}
+.btns{display:flex;gap:8px}
+/* 下：現場カード＋時間 */
+#bottom{position:fixed;left:0;right:0;bottom:calc(64px + var(--safeB));padding:0 10px 10px;pointer-events:none;display:flex;flex-direction:column;gap:8px}
+#bottom>*{pointer-events:auto}
+#strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 4px;scrollbar-width:none}
+#strip::-webkit-scrollbar{display:none}
+.card{flex:none;scroll-snap-align:start;background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:9px 12px 9px 9px;display:flex;gap:10px;align-items:center;text-align:left;width:236px}
+.card.sel{outline:3px solid var(--mikan)}
+.ring{flex:none;width:46px;height:46px}
+.card b{font-size:15px;display:block;line-height:1.25}
+.card .m{font-size:12px;color:var(--sub);display:block;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .who{display:flex;gap:3px;margin-top:3px;align-items:center;font-size:11px;color:var(--sub)}
+.hel{width:12px;height:12px;border-radius:6px 6px 2px 2px;display:inline-block;box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+#timebar{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:8px 10px;display:flex;align-items:center;gap:10px}
+#timebar[hidden]{display:none}
+#timebar .tl{flex:none;min-width:0;line-height:1.25}
+#timebar .tl b{display:block;font-size:14px;white-space:nowrap}
+#timebar .tl small{display:block;font-size:11px;color:var(--sub);white-space:nowrap}
+#slider{flex:1;accent-color:var(--navy);height:30px}
+.tbtn{flex:none;height:38px;border-radius:12px;padding:0 12px;background:var(--panel2);font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tbtn.pri{background:var(--navy);color:#fff}
+.tbtn svg{width:16px;height:16px;fill:currentColor}
+/* シート（家の詳細） */
+.sheet{position:fixed;left:0;right:0;bottom:calc(64px + var(--safeB));max-height:70vh;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);
+  transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow-y:auto;padding:8px 16px calc(var(--safeB) + 18px);z-index:20;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet.show{transform:none}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 10px}
+@media(min-width:820px){
+  .sheet{left:auto;right:12px;top:calc(var(--safeT) + 76px);bottom:calc(76px + var(--safeB));width:400px;max-height:none;border-radius:20px;transform:translateX(115%)}
+  .sheet.show{transform:none}
+  .grab{display:none}
+  body.has-sheet #bottom{right:420px}
+}
+.sh-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.sh-h h2{margin:0;font-size:26px;line-height:1.15;font-weight:900}
+.sh-h .meta{font-size:13px;color:var(--sub);margin-top:2px}
+.x{width:40px;height:40px;border-radius:12px;background:var(--panel2);display:grid;place-items:center;flex:none;font-size:20px;line-height:1}
+.mtag{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 7px;margin-right:4px;vertical-align:1px}
+.mt-se{background:#ece6fa;color:#5b3aa8}.mt-zairai{background:#e6edf3;color:#3f5466}
+:root[data-theme=dark] .mt-se{background:#3a2f5c;color:#d8cbff}:root[data-theme=dark] .mt-zairai{background:#2e3d4d;color:#cfe0ee}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .mt-se{background:#3a2f5c;color:#d8cbff}:root:not([data-theme=light]) .mt-zairai{background:#2e3d4d;color:#cfe0ee}}
+.big{display:flex;align-items:center;gap:14px;margin:14px 0 6px}
+.big .pct{font-size:44px;font-weight:900;line-height:1;color:var(--navy)}
+:root[data-theme=dark] .big .pct{color:#8fc0ee}
+.big .pct small{font-size:18px}
+.bar{height:10px;border-radius:5px;background:var(--panel2);overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),#3f86c6);border-radius:5px}
+.steps{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 4px}
+.stp{font-size:12px;border-radius:8px;padding:4px 8px;background:var(--panel2);color:var(--sub);font-weight:700;display:flex;align-items:center;gap:4px}
+.stp.d{background:light-dark(#e3efe7,#203a2c);color:var(--green)}
+.stp.a{background:var(--mikan);color:#fff;box-shadow:0 0 0 2px rgba(240,138,36,.3)}
+.sec{margin-top:16px}
+.sec h3{font-size:14px;margin:0 0 6px;color:var(--sub);font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--panel2)}
+.row .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.row .tx{flex:1;line-height:1.4}
+.row .tx b{display:block;font-size:15px}
+.row .tx span{font-size:12px;color:var(--sub)}
+.pill{font-size:12px;font-weight:700;border-radius:8px;padding:3px 8px;white-space:nowrap;border:1.5px solid currentColor}
+.p-r{color:var(--red)}.p-o{color:var(--mikan)}.p-g{color:var(--green)}.p-n{color:var(--sub)}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.btn{min-height:46px;border-radius:14px;padding:0 16px;font-weight:700;font-size:15px;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--navy);color:#fff;box-shadow:0 3px 0 var(--navy2)}
+.btn.o{background:var(--mikan);color:#fff;box-shadow:0 3px 0 #b8640f}
+.btn.f{flex:1}
+.empty{color:var(--sub);font-size:13px;padding:6px 0}
+.ph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0 8px}.ph a{position:relative;display:block;border-radius:10px;overflow:hidden;aspect-ratio:4/3;background:var(--panel2)}.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph span{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.55);color:#fff;font-size:11px;border-radius:5px;padding:0 5px}
+.age{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 4px}
+.age div{background:var(--panel2);border-radius:14px;padding:10px;text-align:center}
+.age b{display:block;font-size:24px;font-weight:900;line-height:1.1}
+.age span{font-size:11px;color:var(--sub)}
+/* パネル（通知・家の一覧・ボード・メニュー） */
+.panel{position:fixed;z-index:30;background:var(--panel);box-shadow:var(--shadow);display:none;flex-direction:column;
+  inset:calc(var(--safeT) + 8px) 8px calc(var(--safeB) + 72px) 8px;border-radius:20px;overflow:hidden}
+.panel.show{display:flex}
+@media(min-width:820px){.panel.side{left:auto;width:420px;top:calc(var(--safeT) + 70px)}}
+.p-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.p-head h2{margin:0;font-size:20px;font-weight:900}
+.p-head small{display:block;font-size:12px;color:var(--sub);font-weight:500}
+.p-body{overflow-y:auto;padding:6px 16px 16px;flex:1;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.grp{font-size:13px;font-weight:900;margin:14px 0 2px;display:flex;gap:6px;align-items:center}
+.grp i{width:8px;height:8px;border-radius:4px;display:inline-block}
+.nt{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);text-align:left;width:100%}
+.nt .ic{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff}
+.nt .ic svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nt b{display:block;font-size:15px;line-height:1.35}
+.nt span{font-size:12px;color:var(--sub);display:block;line-height:1.45}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.seg button{min-height:38px;border-radius:12px;padding:0 13px;background:var(--panel2);font-weight:700;font-size:13px;white-space:nowrap}
+.seg button.on{background:var(--navy);color:#fff}
+.search{width:100%;height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 14px;font:16px "BIZ UDPGothic",sans-serif}
+.jt{background:var(--panel2);border-radius:16px;padding:12px;margin:10px 0}.jt-h{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}.jt-h b{display:block;font-size:26px;font-weight:900;line-height:1.1}.jt-h span{font-size:11px;color:var(--sub)}
+.yb{display:flex;align-items:flex-end;gap:4px;height:96px;margin-top:10px}.yb div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.yb i{display:flex;flex-direction:column;justify-content:flex-end;width:100%;max-width:22px;background:#9fb9d3;border-radius:4px 4px 0 0;min-height:3px}.yb em{display:block;background:var(--navy);border-radius:4px 4px 0 0}.yb span{font-size:10px;color:var(--sub);margin-top:2px}.yb b{font-size:10px;line-height:1.2}
+.hl{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.hl .yr{flex:none;width:52px;text-align:center;line-height:1.1}
+.hl .yr b{font-size:20px;font-weight:900;display:block}
+.hl .yr span{font-size:10px;color:var(--sub)}
+.hl .tx{flex:1}
+.hl .tx b{font-size:15px}
+.hl .tx .sub{display:block;font-size:12px;color:var(--sub)}
+/* 監督ボード */
+.bd{border:1px solid var(--line);border-radius:16px;padding:12px;margin-top:10px}
+.bd-h{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.bd-h b{font-size:17px}
+.bd-h span{font-size:12px;color:var(--sub)}
+.tr{display:flex;gap:4px;flex-wrap:wrap;margin-top:8px}
+.tr .stp{cursor:default}
+.bd .act{margin-top:10px}
+.bd .btn{min-height:40px;font-size:13px;padding:0 12px;border-radius:12px}
+.field{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.field input,.field select{height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 12px;font:16px "BIZ UDPGothic",sans-serif;flex:1;min-width:120px}
+.note{font-size:12px;color:var(--sub);line-height:1.6;margin-top:8px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}.wk div{background:var(--panel2);border-radius:10px;padding:6px 2px;text-align:center;line-height:1.2}.wk div.r{background:light-dark(#e3edf6,#23354a)}
+.wk span{display:block;font-size:11px;color:var(--sub)}.wk .wi{display:block;width:22px;height:22px;margin:3px auto}.wk .wi svg{width:22px;height:22px;fill:none;stroke:#3d6f9e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.wk b{display:block;font-size:13px}.wk small{font-size:10px;color:var(--sub)}
+.zukan{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+.zk{background:var(--panel2);border-radius:16px;padding:8px;text-align:center}
+.zk img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.zk b{display:block;font-size:15px}
+.zk span{font-size:12px;color:var(--sub)}
+/* トースト */
+#toasts{position:fixed;top:calc(var(--safeT) + 70px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:40;width:min(420px,calc(100% - 20px));pointer-events:none}
+.toast{background:var(--panel);border-radius:16px;box-shadow:var(--shadow);padding:10px 12px;display:flex;gap:10px;align-items:center;pointer-events:auto;animation:tin .4s cubic-bezier(.2,.9,.3,1.3)}
+.toast .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center}
+.toast .ic svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.toast b{display:block;font-size:14px;line-height:1.3}.toast span{font-size:12px;color:var(--sub)}
+.toast.out{opacity:0;transform:translateY(-8px);transition:.3s}
+@keyframes tin{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+/* ログイン */
+#login{position:fixed;inset:0;background:rgba(15,30,50,.55);display:none;place-items:center;z-index:50;padding:16px}
+#login.show{display:grid}
+#login form{background:var(--panel);border-radius:20px;padding:20px;width:min(380px,100%);box-shadow:var(--shadow)}
+#login h2{margin:0 0 4px;font-size:20px}
+#login input{width:100%;height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);padding:0 12px;font:16px sans-serif;margin-top:10px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#9fd0f0,#e6f3ea);z-index:60;transition:opacity .5s}
+#loading.hide{opacity:0;pointer-events:none}
+#loading div{text-align:center;color:#1f4a73;font-weight:900;font-size:20px}
+#loading small{display:block;font-weight:500;font-size:13px;margin-top:6px;color:#3f5a73}
+@media(max-width:600px){
+  .brand{padding:6px 10px 6px 7px;gap:7px}.brand b{font-size:14px}.brand svg{width:28px;height:28px}.brand small{font-size:11px}
+  .btns{gap:5px}.right{gap:5px}
+  body.has-sheet #bottom{display:none}
+  .stats{position:fixed;top:calc(var(--safeT) + 66px);left:10px;right:auto;justify-content:flex-start}
+  .chip{padding:4px 9px}.chip b{font-size:16px}
+  .ibtn{width:40px;height:40px;border-radius:12px}.ibtn svg{width:21px;height:21px}
+  .card{width:210px}
+  #timebar .tl small{display:none}
+  .tbtn span{display:none}
+  .sh-h h2{font-size:23px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="loading"><div>濱崎組 まちづくり<small>町を整地しています…</small></div></div>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+
+<header id="hud">
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="1" y="1" width="32" height="32" rx="9" fill="#fff"/><path d="M7 18 17 9l10 9" fill="none" stroke="#1f4a73" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="11" y="17" width="12" height="9" fill="#1f4a73"/><circle cx="25" cy="9" r="3" fill="#f08a24"/></svg>
+    <div><b>濱崎組 まちづくり</b><small><span class="mode" id="mode">デモ</span><span id="hdate"></span></small></div>
+  </div>
+  <div class="right">
+    <div class="stats" id="stats"></div>
+    <div class="btns">
+      <button class="ibtn" data-open="houses" aria-label="家の一覧"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg></button>
+      <button class="ibtn" data-open="notif" aria-label="通知"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg><span class="badge" id="nbadge" hidden></span></button>
+      <button class="ibtn" id="timebtn" aria-label="タイムマシン"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
+      <button class="ibtn" data-open="menu" aria-label="メニュー"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<div id="toasts"></div>
+
+
+<div id="bottom">
+  <div id="strip"></div>
+  <div id="timebar" hidden>
+    <div class="tl"><b id="tdate"></b><small id="tsub">タイムマシン：左へ動かすと過去の町</small></div>
+    <input type="range" id="slider" min="-5000" max="90" step="1" value="0" aria-label="日付">
+    <button class="tbtn" id="play" aria-label="町の歴史を再生"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg><span>歴史を再生</span></button>
+    <button class="tbtn pri" id="today">今日</button>
+  </div>
+</div>
+
+<aside class="sheet" id="sheet" aria-live="polite"></aside>
+
+<nav class="knav" id="knav"><div class="knav-in">
+  <button class="on" data-k="town"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>町</button>
+  <button data-k="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>今日</button>
+  <button data-k="cal"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="1"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>カレンダー</button>
+  <button data-k="upcoming"><svg viewBox="0 0 24 24"><path d="M6 6h12M6 12h12M6 18h8"/></svg>今後</button>
+  <button data-k="gantt"><svg viewBox="0 0 24 24"><path d="M4 7h9M8 12h10M6 17h8"/></svg>工程表</button>
+  <button data-k="reports"><svg viewBox="0 0 24 24"><path d="M7 3h8l4 4v14H7z"/><path d="M10 12h6M10 16h6"/></svg>日報</button>
+</div></nav>
+
+<section id="kpanel" aria-label="監督日報"><div class="kbar"><button id="kback"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>町へ戻る</button><b id="ktitle">監督日報</b></div><div id="kbody"></div></section>
+
+<section class="panel side" id="p-notif"><div class="p-head"><div><h2>お知らせ</h2><small id="n-sub"></small></div><button class="x" data-close>×</button></div><div class="p-body" id="n-body"></div></section>
+<section class="panel side" id="p-houses"><div class="p-head"><div><h2>町の家</h2><small id="h-sub"></small></div><button class="x" data-close>×</button></div><div class="p-body" id="h-body"></div></section>
+<section class="panel" id="p-board"><div class="p-head"><div><h2>監督ボード</h2><small id="b-sub"></small></div><button class="x" data-close>×</button></div><div class="p-body" id="b-body" style="max-width:920px;width:100%;margin:0 auto"></div></section>
+<section class="panel side" id="p-menu"><div class="p-head"><div><h2>メニュー</h2><small>見え方・職人図鑑・データ</small></div><button class="x" data-close>×</button></div><div class="p-body" id="m-body"></div></section>
+
+<div id="login"><form id="lform"><h2>監督用でログイン</h2><div class="note">監督日報と同じアカウントで入ると、工程表と町がつながります。</div>
+<input id="lmail" type="email" autocomplete="username" placeholder="メールアドレス"><input id="lpass" type="password" autocomplete="current-password" placeholder="パスワード">
+<div id="lerr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>
+<div class="act" style="margin-top:6px"><button type="button" class="btn f" id="ldemo">デモで見る</button><button class="btn pri f">ログイン</button></div></form></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+{
+// ================= 小道具 =================
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad = n => String(n).padStart(2,"0");
+const ds = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pd = s => { const [y,m,d] = String(s).split("-").map(Number); return new Date(y,(m||1)-1,d||1); };
+const addDays = (s,n) => { const d = pd(s); d.setDate(d.getDate()+n); return ds(d); };
+const addMonths = (s,n) => { const d = pd(s); const t = new Date(d.getFullYear(), d.getMonth()+n, d.getDate()); if(t.getDate() !== d.getDate()) t.setDate(0); return ds(t); };
+const dayDiff = (a,b) => Math.round((pd(b) - pd(a)) / 864e5);
+const WD = ["日","月","火","水","木","金","土"];
+const fmtJ = s => { const d = pd(s); return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`; };
+const fmtMD = s => { const d = pd(s); return `${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）`; };
+const fmtYM = s => { const d = pd(s); return `${d.getFullYear()}年${d.getMonth()+1}月`; };
+const toArr = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === "object" ? Object.values(v) : []);
+const uidOf = n => String(n).replace(/[.#$/\[\]]/g,"_");
+const hash = s => { let h = 2166136261; for(const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function lsGet(k,d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+const TODAY = ds(new Date());
+const KANTOKU_URL = location.hostname.endsWith("github.io") ? "../kantoku/" : "https://130322zya-collab.github.io/nippo/kantoku/";
+
+// ================= 工程（監督日報と同じ並び） =================
+const DEFAULT_ORDER = {
+  zairai: ["基礎","プレカット搬入","足場","大工","屋根","サッシ","防蟻","電気","設備","断熱","内装（クロス）","検査・立会い"],
+  se:     ["基礎","プレカット搬入","足場","大工","耐力壁","屋根","サッシ","防蟻","電気","設備","断熱","内装（クロス）","検査・立会い"]
+};
+const METHODS = { zairai:"在来工法", se:"SE構法" };
+function normTrade(t){
+  t = String(t||"");
+  const map = [["基礎","基礎"],["プレカット","プレカット搬入"],["足場","足場"],["耐力壁","耐力壁"],["大工","大工"],["屋根","屋根"],["板金","屋根"],["サッシ","サッシ"],["外壁","外壁"],["防蟻","防蟻"],["電気","電気"],["設備","設備"],["断熱","断熱"],["内装","内装（クロス）"],["クロス","内装（クロス）"],["検査","検査・立会い"],["立会","検査・立会い"],["美装","美装"]];
+  const f = map.find(([k]) => t.includes(k)); return f ? f[1] : t;
+}
+const CANON = ["基礎","プレカット搬入","足場","大工","耐力壁","屋根","サッシ","外壁","防蟻","電気","設備","断熱","内装（クロス）","美装","検査・立会い"];
+function sortTrades(ts, ord){ const key = t => { const i = ord.indexOf(t); if(i >= 0) return i; const c = CANON.indexOf(t); if(c < 0) return 999; let k = -1; CANON.slice(0, c).forEach(x => { const j = ord.indexOf(x); if(j > k) k = j; }); return k + .5; }; return [...ts].sort((a,b) => key(a) - key(b)); }
+const SHORT = {"プレカット搬入":"搬入","内装（クロス）":"内装","検査・立会い":"検査","大工":"大工"};
+const short = t => SHORT[t] || t;
+// 職人キャラ（ヘルメットの色＝業種）
+const CREW = {
+  "大工":{c:"#1f4a73",n:"ゲンさん",j:"大工",d:"刻みも建て方もおまかせの棟梁。SEの金物もトルク管理きっちり。"},
+  "基礎":{c:"#7d8893",n:"テツ",j:"基礎",d:"アンカーボルトの位置にはうるさい。打設の日は朝が早い。"},
+  "プレカット搬入":{c:"#a8743c",n:"ハコブ",j:"材料搬入",d:"番付を見ながら荷下ろし。雨養生は欠かさない。"},
+  "足場":{c:"#2f8a57",n:"トビオ",j:"とび・足場",d:"足場を組むのが早い。メッシュシートは町の目印。"},
+  "屋根":{c:"#c8432f",n:"ソラ",j:"屋根・板金",d:"高い所が好き。ルーフィングの重ね幅を守る。"},
+  "サッシ":{c:"#159a9a",n:"マド",j:"サッシ",d:"防水テープは下→横→上。"},
+  "外壁":{c:"#5f7d8c",n:"カベ",j:"外壁",d:"家の顔をつくる職人。"},
+  "電気":{c:"#e8b21c",n:"ピカ",j:"電気",d:"コンセントの位置は施主と最終確認ずみ。"},
+  "設備":{c:"#2d7fd3",n:"ミズキ",j:"設備",d:"配管の勾配を見る目が鋭い。"},
+  "断熱":{c:"#8e6cc9",n:"ヌクモ",j:"断熱・防蟻",d:"隙間なく充填するのがこだわり。"},
+  "防蟻":{c:"#8e6cc9",n:"ヌクモ",j:"断熱・防蟻",d:""},
+  "内装（クロス）":{c:"#e46c98",n:"モモ",j:"内装・クロス",d:"仕上げの魔法使い。ビス頭の処理を見逃さない。"},
+  "検査・立会い":{c:"#f2f2f2",n:"ケンさん",j:"検査",d:"指摘は写真付きで記録する。"},
+  "美装":{c:"#7cc5d9",n:"キラ",j:"美装",d:"引き渡し前にぴかぴかにする。"},
+  "監督":{c:"#ffffff",n:"カントク",j:"現場監督",d:"町じゅうの現場を回る。今日の巡回ルートは点線で表示。"}
+};
+const crew = t => CREW[normTrade(t)] || {c:"#8a949e",n:"職人",j:t||"職人",d:""};
+const INSP = [[6,"6ヶ月点検"],[12,"1年点検"],[24,"2年点検"],[60,"5年点検"],[120,"10年点検"]];
+
+// ================= 状態 =================
+const S = {
+  mode:"demo", sites:[], plans:[], inspDone:{}, tplOrder:{}, loc:{}, placing:null,
+  view:TODAY, sel:null, hour:lsGet("machi_hour","auto"), ageMap:false, playing:false, filter:"all", q:"", fb:null
+};
+const siteById = id => S.sites.find(s => s.id === id);
+const isLarge = s => s.kind === "large" || /保育|園|店舗|施設|事務所|工場|倉庫|ビル/.test(s.name);
+
+// ================= デモデータ（今日を基準に作る） =================
+function demoData(){
+  const T = TODAY, sites = [], plans = [];
+  let pid = 0;
+  const site = (name, method, extra={}) => { sites.push({ id:uidOf(name), name, method, ...extra }); return uidOf(name); };
+  const P = (s, trade, a, b, company, count, status="確定", orders=[]) =>
+    plans.push({ id:"p"+(pid++), site:s, trade, company, count, date:addDays(T,a), dateTo:b>a?addDays(T,b):"", status,
+      orders: orders.map(o => ({ item:o[0], qty:o[1], supplier:o[2], deliver:addDays(T,o[3]), status:o[4] })) });
+  let s;
+  s = site("KZ邸","se");
+  P(s,"基礎",-96,-84,"森基礎",3); P(s,"プレカット搬入",-76,-76,"中予プレカット",2); P(s,"足場",-75,-75,"トビ松",2);
+  P(s,"大工",-74,-30,"濱崎組 大工班",3); P(s,"耐力壁",-66,-62,"濱崎組 大工班",2); P(s,"屋根",-68,-64,"空研板金",2);
+  P(s,"サッシ",-58,-56,"伊予サッシ",2); P(s,"外壁",-48,-36,"道後外装",2); P(s,"防蟻",-55,-55,"シロアリ防除",1);
+  P(s,"電気",-40,-36,"石手電気",1); P(s,"設備",-38,-35,"三津設備",2); P(s,"断熱",-33,-29,"濱崎組 大工班",2);
+  P(s,"内装（クロス）",-2,4,"モモ内装",2,"確定",[["クロス（品番確定ずみ）","120m","内装資材センター",-3,"納品済"]]);
+  P(s,"検査・立会い",8,8,"完了検査",1,"未連絡");
+  s = site("MT邸","se");
+  P(s,"基礎",-42,-28,"森基礎",3); P(s,"プレカット搬入",-1,-1,"中予プレカット",2,"確定",[["構造用集成材（番付照合）","一式","中予プレカット",-1,"納品済"],["SE金物・ドリフトピン","一式","SE金物センター",-1,"納品済"]]);
+  P(s,"足場",-3,-3,"トビ松",2); P(s,"大工",0,26,"濱崎組 大工班",4,"確定");
+  P(s,"耐力壁",6,9,"濱崎組 大工班",2,"連絡済",[["構造用合板 9mm","48枚","木材のマルイ",5,"発注済"]]);
+  P(s,"屋根",3,6,"空研板金",2,"連絡済",[["ルーフィング","6巻","空研板金",2,"発注済"]]);
+  P(s,"サッシ",13,14,"伊予サッシ",2,"未連絡",[["サッシ一式（品番照合）","一式","伊予サッシ",12,"未発注"]]);
+  s = site("HR邸","zairai");
+  P(s,"基礎",-64,-52,"森基礎",3); P(s,"プレカット搬入",-44,-44,"中予プレカット",2); P(s,"足場",-45,-45,"トビ松",2);
+  P(s,"大工",-43,30,"濱崎組 大工班",2); P(s,"屋根",-1,1,"空研板金",2,"確定",[["ガルバリウム鋼板","一式","空研板金",-2,"納品済"]]);
+  P(s,"サッシ",1,2,"伊予サッシ",2,"確定",[["サッシ一式（品番照合）","一式","伊予サッシ",1,"発注済"]]);
+  P(s,"防蟻",4,4,"シロアリ防除",1,"連絡済");
+  s = site("SN邸","zairai");
+  P(s,"基礎",-4,9,"森基礎",3,"確定",[["鉄筋 D13","一式","愛媛鋼材",-5,"納品済"],["生コン（配合は業者と確認）","要確認","松山生コン",0,"発注済"]]);
+  P(s,"プレカット搬入",20,20,"中予プレカット",2,"連絡済");
+  s = site("YM邸","zairai");
+  P(s,"基礎",-130,-118,"森基礎",3); P(s,"プレカット搬入",-108,-108,"中予プレカット",2); P(s,"足場",-109,-109,"トビ松",2);
+  P(s,"大工",-107,-6,"濱崎組 大工班",2); P(s,"屋根",-102,-98,"空研板金",2); P(s,"サッシ",-90,-89,"伊予サッシ",2);
+  P(s,"外壁",-70,-55,"道後外装",2); P(s,"防蟻",-80,-80,"シロアリ防除",1);
+  P(s,"電気",-1,1,"石手電気",1,"確定"); P(s,"設備",0,2,"三津設備",2,"連絡済");
+  P(s,"断熱",3,5,"濱崎組 大工班",2,"確定",[["断熱材（厚み・品番照合）","一式","断熱資材センター",1,"発注済"]]);
+  P(s,"内装（クロス）",12,18,"モモ内装",2,"未連絡");
+  s = site("OK邸","se");
+  P(s,"基礎",5,18,"森基礎",3,"未連絡",[["SE構法用アンカーボルト","一式","SE金物センター",3,"未発注"]]);
+  s = site("TK保育園","se",{kind:"large"});
+  P(s,"基礎",-170,-150,"森基礎",5); P(s,"プレカット搬入",-140,-140,"中予プレカット",3); P(s,"足場",-141,-141,"トビ松",3);
+  P(s,"大工",-139,-20,"濱崎組 大工班",5); P(s,"耐力壁",-125,-118,"濱崎組 大工班",4); P(s,"屋根",-128,-120,"空研板金",3);
+  P(s,"サッシ",-112,-108,"伊予サッシ",3); P(s,"外壁",-95,-70,"道後外装",3); P(s,"防蟻",-115,-115,"シロアリ防除",1);
+  P(s,"電気",-60,-40,"石手電気",2); P(s,"設備",-58,-40,"三津設備",2); P(s,"断熱",-50,-42,"濱崎組 大工班",3);
+  P(s,"内装（クロス）",-18,-3,"モモ内装",3); P(s,"美装",0,1,"キラ美装",3,"確定"); P(s,"検査・立会い",2,2,"完了検査",1,"確定");
+  // 過去に建てた家（記号＋完成日）
+  [["AB邸","se","2012-05-20"],["CH邸","zairai","2013-09-10"],["DN邸","zairai","2014-03-28"],["EG邸","se","2015-11-05"],
+   ["FJ邸","zairai","2016-12-18"],["GK邸","se","2017-07-22"],["HS邸","se","2018-04-09"],["IW邸","zairai","2019-02-14"],
+   ["JM邸","se","2020-06-30"],["KO邸","zairai","2021-12-12"],["LT邸","se","2022-08-08"],["MU邸","zairai","2023-03-03"],
+   ["NY邸","se","2024-12-08"],["OR邸","zairai","2025-06-15"],["PS邸","se","2025-12-20"],["QA邸","se","2026-06-10"],
+   ["RK事務所","se","2019-10-01"]].forEach(([n,m,d]) => sites.push({ id:uidOf(n), name:n, method:m, done:true, doneAt:d, past:true, kind:/事務所/.test(n)?"large":"house" }));
+  const AREA = { "KZ邸":"道後","MT邸":"久米","HR邸":"余戸","SN邸":"三津浜","YM邸":"石井","OK邸":"和気","TK保育園":"南江戸","AB邸":"味酒","CH邸":"高浜","DN邸":"垣生","EG邸":"小坂","FJ邸":"朝生田","GK邸":"古川",
+    "HS邸":"道後","IW邸":"久米","JM邸":"余戸","KO邸":"三津浜","LT邸":"石井","MU邸":"堀江","NY邸":"鷹子","OR邸":"南江戸","PS邸":"和気","QA邸":"東垣生","RK事務所":"朝生田" };
+  sites.forEach(x => x.area = AREA[x.name]);
+  return { sites, plans };
+}
+
+// ================= 家の状態（工程表 → 見た目） =================
+function plansOf(id){ return S.plans.filter(p => p.site === id && p.status !== "中止"); }
+function orderFor(site){ return toArr(S.tplOrder[site.method]).length ? toArr(S.tplOrder[site.method]).map(normTrade) : DEFAULT_ORDER[site.method] || DEFAULT_ORDER.zairai; }
+const DONE_F = { found:"done", frame:1, walls:"siding", roof:"done", windows:true, lights:true, complete:true };
+function inspections(site, d){
+  const done = S.inspDone[site.id] || {};
+  return INSP.map(([m,label]) => { const due = addMonths(site.doneAt, m); const k = "m"+m;
+    const st = done[k] ? "done" : due < d ? (dayDiff(due,d) > 365 ? "old" : "over") : dayDiff(d,due) <= 30 ? "soon" : "later";
+    return { key:k, label, due, st, doneAt:done[k] || "" }; });
+}
+function nextInsp(site, d){ return inspections(site, d).find(x => x.st === "over" || x.st === "soon" || x.st === "later") || null; }
+function synthF(f){ // 過去の家：完成日の手前を工程っぽく再現（タイムマシン用）
+  return { stakes:f < .05, found:f < .05 ? null : f < .12 ? "rebar" : "done", lumber:f >= .18 && f < .32, scaffold:f >= .2 && f < .78,
+    frame:f < .25 ? 0 : Math.min(1, (f - .25) / .1), walls:f < .4 ? null : f < .62 ? "ply" : f < .75 ? "wrap" : "siding",
+    roof:f < .42 ? null : f < .5 ? "sheath" : "done", windows:f >= .58, lights:f >= .9, complete:false };
+}
+function siteState(site, d){
+  if(site.past || (site.done && site.doneAt)){
+    if(site.doneAt && site.doneAt <= d){
+      const age = dayDiff(site.doneAt, d) / 365.25, ni = nextInsp(site, d);
+      return { status:"done", F:DONE_F, pct:100, age, insp:ni, active:[], current:[], next:null };
+    }
+    if(site.past){ const k = dayDiff(d, site.doneAt); if(k <= 150) return { status:"building", F:synthF(1 - k/150), pct:Math.round((1-k/150)*100), active:[], current:[], next:null, synth:true }; return { status:"none" }; }
+  }
+  const ps = plansOf(site.id);
+  if(!ps.length) return { status:"planned", F:{stakes:true}, pct:0, active:[], current:[], next:"基礎" };
+  const first = ps.reduce((m,p) => p.date < m ? p.date : m, ps[0].date);
+  if(first > d){ const k = dayDiff(d, first); return k <= 60 ? { status:"planned", F:{stakes:true}, pct:0, active:[], current:[], next:normTrade(ps.find(p => p.date === first).trade), startIn:k } : { status:"none" }; }
+  const by = {}; ps.forEach(p => { const t = normTrade(p.trade); (by[t] = by[t] || []).push(p); });
+  const has = t => !!by[t];
+  const started = t => (by[t]||[]).some(p => p.date <= d);
+  const ended = t => (by[t]||[]).some(p => (p.dateTo || p.date) < d);
+  const isAct = t => (by[t]||[]).some(p => p.date <= d && d <= (p.dateTo || p.date));
+  const since = t => { const s = (by[t]||[]).filter(p => p.date <= d).map(p => p.date).sort()[0]; return s ? dayDiff(s, d) : -1; };
+  const F = {};
+  const daiku = since("大工");
+  F.frame = daiku < 0 ? 0 : Math.min(1, (daiku + 1) / 2.5);
+  F.found = started("基礎") ? (ended("基礎") || F.frame > 0 ? "done" : "rebar") : (F.frame > 0 ? "done" : null);
+  F.stakes = !F.found;
+  F.lumber = started("プレカット搬入") && F.frame < 1;
+  const wallsUp = ended("耐力壁") || (!has("耐力壁") && daiku >= 8) || (has("耐力壁") && isAct("耐力壁") && false);
+  F.roof = ended("屋根") ? "done" : isAct("屋根") ? "sheath" : (!has("屋根") && daiku >= 6) ? "done" : (F.frame >= 1 && daiku >= 2 ? "sheath" : null);
+  if(F.frame < 1 && F.roof) F.roof = null;
+  F.windows = ended("サッシ") || (!has("サッシ") && wallsUp && daiku >= 20);
+  const sided = ended("外壁") || (!has("外壁") && (ended("断熱") || started("内装（クロス）")));
+  F.walls = !wallsUp && !F.windows ? null : sided ? "siding" : F.windows ? "wrap" : "ply";
+  F.scaffold = (started("足場") || F.frame > 0) && !sided;
+  F.lights = started("内装（クロス）") || ended("美装");
+  F.complete = ended("検査・立会い") || (site.done && site.doneAt <= d);
+  const ord = orderFor(site), list = sortTrades(Object.keys(by), ord);
+  const endedN = list.filter(t => (by[t]).every(p => (p.dateTo || p.date) < d)).length;
+  const active = ps.filter(p => p.date <= d && d <= (p.dateTo || p.date));
+  const current = [...new Set(active.map(p => normTrade(p.trade)))];
+  const next = list.find(t => !current.includes(t) && !(by[t]).every(p => (p.dateTo || p.date) < d)) || null;
+  const jotoToday = (by["大工"]||[]).some(p => p.date === d) && site.method === "se";
+  return { status:"building", F, pct:Math.round(endedN / Math.max(1,list.length) * 100), list, by, active, current, next, joto:(by["大工"]||[]).some(p => p.date === d) };
+}
+function deliveries(d, siteId){
+  const out = [];
+  S.plans.forEach(p => { if(p.status === "中止" || (siteId && p.site !== siteId)) return; toArr(p.orders).forEach(o => { if((o.deliver || p.date) === d) out.push({ p, o }); }); });
+  return out;
+}
+
+// ================= 通知 =================
+const IC = {
+  crew:'<svg viewBox="0 0 24 24"><path d="M5 13a7 7 0 0 1 14 0"/><path d="M3 13h18"/><path d="M12 6V4"/><path d="M8 17h8"/></svg>',
+  truck:'<svg viewBox="0 0 24 24"><path d="M2 6h11v10H2z"/><path d="M13 9h4l4 4v3h-8"/><circle cx="6" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  warn:'<svg viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>',
+  flag:'<svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h12l-3 4 3 4H5"/></svg>',
+  star:'<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  home:'<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>'
+};
+IC.rain = '<svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 5.5 4.3 4.3 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg>';
+const NCOL = { rain:"#3d6f9e", crew:"#1f4a73", truck:"#2f8a57", warn:"#d64532", flag:"#f08a24", star:"#e8b21c", cal:"#5b6670" };
+function notifications(d){
+  const T = d, TM = addDays(d,1), out = [];
+  const nm = id => (siteById(id) || {}).name || id;
+  S.plans.forEach(p => {
+    if(p.status === "中止" || !siteById(p.site)) return;
+    const end = p.dateTo || p.date, c = crew(p.trade);
+    if(p.date <= T && T <= end) out.push({ g:"today", ic:"crew", site:p.site, t:`${nm(p.site)}　${c.j} ${p.count ? p.count+"名" : ""}入っています`, s:`${p.company||""}・${p.status}${p.date === T ? "（今日から）" : `（${fmtMD(end)}まで）`}`, col:c.c });
+    else if(p.date === TM) out.push({ g:"tomorrow", ic:"crew", site:p.site, t:`${nm(p.site)}　明日 ${c.j}が入ります`, s:`${p.company||""} ${p.count ? p.count+"名" : ""}・${p.status}`, col:c.c });
+    if(p.status === "未連絡" && p.date >= T && dayDiff(T, p.date) <= 7) out.push({ g:"todo", ic:"warn", site:p.site, t:`${nm(p.site)}　${normTrade(p.trade)}がまだ未連絡`, s:`${fmtMD(p.date)}から・${p.company||"業者未定"}` });
+    if(normTrade(p.trade) === "大工" && p.date === T && (siteById(p.site)||{}).method === "se") out.push({ g:"today", ic:"star", site:p.site, t:`${nm(p.site)}　今日は建て方（上棟）`, s:"クレーン・人員・トルクレンチの確認を" });
+    toArr(p.orders).forEach(o => {
+      const od = o.deliver || p.date, st = o.status || "未発注";
+      if(od === T) out.push({ g:"today", ic:"truck", site:p.site, t:`${nm(p.site)}　${o.item||"材料"}が今日届きます`, s:`${o.qty||""} ${o.supplier||""}・${st}` });
+      else if(od === TM) out.push({ g:"tomorrow", ic:"truck", site:p.site, t:`${nm(p.site)}　明日 ${o.item||"材料"}の納品`, s:`${o.qty||""} ${o.supplier||""}・${st}` });
+      if(st === "未発注" && od >= T && dayDiff(T, od) <= 14) out.push({ g:"todo", ic:"warn", site:p.site, t:`${nm(p.site)}　${o.item||"材料"}が未発注`, s:`${fmtMD(od)}納品予定・${o.supplier||"業者未定"}` });
+    });
+  });
+  out.push(...weatherAlerts(d));
+  S.sites.forEach(s => {
+    const st = siteState(s, d);
+    if(st.status === "done" && st.insp && (st.insp.st === "soon" || st.insp.st === "over"))
+      out.push({ g:"insp", ic:"flag", site:s.id, t:`${s.name}　${st.insp.label}${st.insp.st === "over" ? "が過ぎています" : "の時期です"}`, s:`${fmtJ(st.insp.due)}・築${Math.floor(st.age)}年${Math.round((st.age % 1) * 12)}ヶ月` });
+    if(s.doneAt === d) out.push({ g:"today", ic:"star", site:s.id, t:`${s.name}　完成おめでとう！`, s:"町に家が1軒ふえました" });
+  });
+  return out;
+}
+
+// ================= 3D：基本 =================
+const canvas = $("#c");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance", logarithmicDepthBuffer:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfe0f2, 600, 2800);
+const camera = new THREE.PerspectiveCamera(38, 1, .5, 9000);
+camera.position.set(90, 150, 230);
+const controls = new MapControls(camera, canvas);
+controls.target.set(0, 0, 30);
+controls.enableDamping = true; controls.dampingFactor = .09;
+controls.minDistance = 18; controls.maxDistance = 1300;
+controls.minPolarAngle = .25; controls.maxPolarAngle = 1.25;
+controls.screenSpacePanning = false;
+controls.touches = { ONE:THREE.TOUCH.PAN, TWO:THREE.TOUCH.DOLLY_ROTATE };
+
+const hemi = new THREE.HemisphereLight(0xdff2ff, 0x6c8a4a, 1.1); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
+sun.position.set(-160, 260, 120); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-150, right:150, top:150, bottom:-150, near:10, far:1500 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = .6;
+scene.add(sun); scene.add(sun.target);
+
+const GB = new THREE.BoxGeometry(1,1,1);
+const GC = new THREE.CylinderGeometry(.5,.5,1,10);
+const GS = new THREE.SphereGeometry(.5,16,12);
+const triShape = new THREE.Shape([new THREE.Vector2(-.5,0), new THREE.Vector2(.5,0), new THREE.Vector2(0,1)]);
+const GPRISM = new THREE.ExtrudeGeometry(triShape, { depth:1, bevelEnabled:false }); GPRISM.translate(0,0,-.5);
+const wedgeShape = new THREE.Shape([new THREE.Vector2(-.5,0), new THREE.Vector2(.5,0), new THREE.Vector2(.5,1), new THREE.Vector2(-.5,.08)]);
+const GWEDGE = new THREE.ExtrudeGeometry(wedgeShape, { depth:1, bevelEnabled:false }); GWEDGE.translate(0,0,-.5);
+const MC = {};
+function mat(c, o = {}){ const k = c + JSON.stringify(o); return MC[k] || (MC[k] = new THREE.MeshStandardMaterial({ color:c, roughness:.86, metalness:0, flatShading:true, ...o })); }
+function mk(geo, m, parent, x, y, z, sx=1, sy=1, sz=1, shadow=true){
+  const o = new THREE.Mesh(geo, typeof m === "string" ? mat(m) : m);
+  o.position.set(x, y, z); o.scale.set(sx, sy, sz);
+  o.castShadow = shadow; o.receiveShadow = true; parent.add(o); return o;
+}
+// 下端の高さで置く箱
+const bx = (p, w, h, d, c, x, y, z, sh=true) => mk(GB, c, p, x, y + h/2, z, w, h, d, sh);
+// 夜に光る窓
+const M = {
+  glass: new THREE.MeshStandardMaterial({ color:0x2b3e52, roughness:.25, metalness:.3, emissive:0xffc77a, emissiveIntensity:0 }),
+  glassDark: new THREE.MeshStandardMaterial({ color:0x31475c, roughness:.25, metalness:.3 }),
+  lamp: new THREE.MeshStandardMaterial({ color:0xfff4d6, emissive:0xffd98a, emissiveIntensity:0 }),
+  water: new THREE.MeshStandardMaterial({ color:0x3f86b8, roughness:.18, metalness:.15 }),
+  river: new THREE.MeshStandardMaterial({ color:0x4f97c0, roughness:.2, metalness:.1 }),
+  net: new THREE.MeshStandardMaterial({ color:0x8fb3a0, transparent:true, opacity:.42, side:THREE.DoubleSide, roughness:1 }),
+  ring: new THREE.MeshBasicMaterial({ color:0xf08a24, transparent:true, opacity:.9 }),
+  route: new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:.85 }),
+  hit: new THREE.MeshBasicMaterial({ visible:false })
+};
+
+// ================= 濱崎組タウン（何もない広い土地に、建てた順に家が並んでいく） =================
+const BLOCK = 46, ROADW = 9;     // 区画の間隔（m）と道路の幅
+const town = new THREE.Group(); scene.add(town);
+const anims = [], lamps = [];
+let LAND_MESH = null;
+// 土地の質感（芝）
+function grassTex(){
+  const N = 1024, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), r = rng(3);
+  g.fillStyle = "#8dbb5f"; g.fillRect(0, 0, N, N);
+  for(let i = 0; i < 26; i++){ const x = r()*N, y = r()*N, rr = 60 + r()*180; for(const [dx,dy] of [[0,0],[N,0],[-N,0],[0,N],[0,-N]]){ const gr = g.createRadialGradient(x+dx, y+dy, 0, x+dx, y+dy, rr);
+    const col = r() < .5 ? "rgba(120,170,80," : "rgba(175,205,110,"; gr.addColorStop(0, col + ".5)"); gr.addColorStop(1, col + "0)"); g.fillStyle = gr; g.fillRect(0, 0, N, N); } }
+  for(let i = 0; i < 30000; i++){ const x = r()*N, y = r()*N, l = 2 + r()*5, t = r();
+    g.strokeStyle = t < .45 ? "rgba(60,110,35,.22)" : t < .85 ? "rgba(170,210,110,.22)" : "rgba(230,220,150,.25)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r()-.5)*2, y - l); g.stroke(); }
+  for(let i = 0; i < 40; i++){ g.fillStyle = r() < .5 ? "rgba(255,255,255,.5)" : "rgba(250,210,80,.55)"; g.beginPath(); g.arc(r()*N, r()*N, 1.2, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t;
+}
+function tintTex(){ // 大きなムラ（遠くから見たときの濃淡）
+  const N = 256, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), r = rng(9);
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, N, N);
+  for(let i = 0; i < 70; i++){ const x = r()*N, y = r()*N, rr = 10 + r()*40, gr = g.createRadialGradient(x, y, 0, x, y, rr);
+    const col = r() < .5 ? "rgba(150,190,110," : "rgba(235,235,190,"; gr.addColorStop(0, col + ".55)"); gr.addColorStop(1, col + "0)"); g.fillStyle = gr; g.fillRect(0, 0, N, N); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function buildTown(){
+  const gt = grassTex(); gt.repeat.set(300, 300);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ map:gt, roughness:1, color:0xffffff }));
+  land.rotation.x = -Math.PI/2; land.receiveShadow = true; town.add(land); LAND_MESH = land; M.land = land.material;
+  // 遠くのなだらかな山並み
+  const hm = ["#7fa96a","#89b273","#7aa46a","#9bbd85"];
+  for(let i = 0; i < 34; i++){ const a = i / 34 * Math.PI * 2, rr = 1500 + (i % 5) * 160, r = rng(i + 400);
+    const pts = []; const R = 260 + r() * 300, H = 70 + r() * 150; for(let k = 0; k <= 14; k++){ const u = k / 14; pts.push(new THREE.Vector2(R * (1 - u) + .5, H * (.5 - .5 * Math.cos(Math.PI * Math.pow(u, .75))))); }
+    pts.push(new THREE.Vector2(0, H));
+    const m = new THREE.Mesh(new THREE.LatheGeometry(pts.reverse(), 24), new THREE.MeshStandardMaterial({ color:hm[i % 4], roughness:1, side:THREE.DoubleSide }));
+    m.position.set(Math.cos(a) * rr, -2, Math.sin(a) * rr); m.scale.z = .7 + r() * .6; town.add(m); }
+  // 木立（広い土地のあちこち。町の中心からは離す）
+  const treesP = [], r = rng(7);
+  const clump = (cx, cz, n, s) => { for(let i = 0; i < n; i++) treesP.push([cx + (r()-.5) * s, cz + (r()-.5) * s, 4 + r() * 4, r()]); };
+  for(let i = 0; i < 46; i++){ const a = r() * Math.PI * 2, d = 330 + r() * 900; clump(Math.cos(a) * d, Math.sin(a) * d, 4 + Math.floor(r() * 10), 30 + r() * 40); }
+  const trunkI = new THREE.InstancedMesh(GC, mat("#7a5a3c"), treesP.length);
+  const crownG = new THREE.IcosahedronGeometry(1, 1);
+  const crownI = new THREE.InstancedMesh(crownG, new THREE.MeshStandardMaterial({ color:0xffffff, roughness:.9, flatShading:true }), treesP.length * 2);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  treesP.forEach(([x, z, s, k], i) => {
+    m4.compose(v.set(x, s * .5, z), q.identity(), sc.set(s * .13, s, s * .13)); trunkI.setMatrixAt(i, m4);
+    m4.compose(v.set(x, s * 1.15, z), q.setFromAxisAngle(new THREE.Vector3(0,1,0), k * 6), sc.set(s * .55, s * .6, s * .55)); crownI.setMatrixAt(i * 2, m4);
+    m4.compose(v.set(x + s * .15, s * 1.55, z - s * .1), q, sc.set(s * .38, s * .42, s * .38)); crownI.setMatrixAt(i * 2 + 1, m4);
+    col.setHSL(.24 + k * .08, .45, .32 + k * .1); crownI.setColorAt(i * 2, col); crownI.setColorAt(i * 2 + 1, col.offsetHSL(0, 0, .05)); });
+  trunkI.castShadow = crownI.castShadow = true; crownI.receiveShadow = true; town.add(trunkI, crownI);
+  // 池
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 40), M.river); pond.rotation.x = -Math.PI/2; pond.position.set(-260, .06, 170); pond.scale.set(70, 45, 1); town.add(pond);
+  const shore = new THREE.Mesh(new THREE.RingGeometry(1, 1.12, 40), mat("#d9cfa8")); shore.rotation.x = -Math.PI/2; shore.position.set(-260, .05, 170); shore.scale.set(70, 45, 1); town.add(shore);
+  // 町の真ん中：広場・看板・旗
+  const plaza = new THREE.Group(); town.add(plaza);
+  bx(plaza, BLOCK - ROADW - 2, .2, BLOCK - ROADW - 2, "#d8d2c2", 0, 0, 0, false);
+  for(let x = -15; x <= 15; x += 3) bx(plaza, .06, .21, 32, "#cbc4b2", x, 0, 0, false);
+  mk(new THREE.CylinderGeometry(7, 7.4, .5, 40), mat("#cfc8b6"), plaza, 0, .3, 0);
+  mk(new THREE.CylinderGeometry(6.3, 6.3, .2, 40), M.river, plaza, 0, .5, 0, 1,1,1, false);
+  const big = new THREE.Group(); big.position.set(-11, 0, -10); plaza.add(big);
+  mk(GC, mat("#6b4a30"), big, 0, 3, 0, 1, 6, 1); [[0,7.5,0,4.5],[2,8.6,1,3],[-2,8.2,-1,3.2],[0,10,0,2.8]].forEach(([x,y,z,s]) => mk(crownG, mat("#4f8a3e"), big, x, y, z, s, s * .9, s));
+  const pole = bx(plaza, .25, 14, .25, "#e9edf1", 12, 0, -12); const flag = bx(plaza, 4, 2.4, .08, "#1f4a73", 14, 11, -12, false);
+  bx(plaza, 1.4, .4, .09, "#d4ad6e", 13.2, 12.3, -12, false);
+  anims.push(t => { flag.rotation.y = Math.sin(t * 2.2) * .18; });
+  const sign = new THREE.Group(); sign.position.set(0, 0, 14); plaza.add(sign);
+  bx(sign, 9, .9, 1.4, "#8a6a43", 0, 0, 0); bx(sign, 8, 2.6, .4, "#2f4a3c", 0, .9, 0); bx(sign, 8.4, .3, .5, "#8a6a43", 0, 3.5, 0);
+  const st = document.createElement("canvas"); st.width = 512; st.height = 160; const sg = st.getContext("2d");
+  sg.fillStyle = "#2f4a3c"; sg.fillRect(0,0,512,160); sg.fillStyle = "#f4f3ea"; sg.font = "bold 64px sans-serif"; sg.textAlign = "center"; sg.fillText("濱崎組タウン", 256, 92);
+  sg.font = "28px sans-serif"; sg.fillStyle = "#d4ad6e"; sg.fillText("ここから町がはじまりました", 256, 140);
+  const stex = new THREE.CanvasTexture(st); stex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(7.8, 2.4), new THREE.MeshBasicMaterial({ map:stex })); face.position.set(0, 2.2, .22); sign.add(face);
+  // 雲
+  for(let i = 0; i < 12; i++){ const cl = new THREE.Group(); const rr = rng(i + 90);
+    for(let k = 0; k < 5; k++) mk(GS, mat("#ffffff", { roughness:1 }), cl, (k * 6 - 12) * 3, rr()*6, (rr()-.5)*12, (10 + rr()*6) * 3.4, (6 + rr()*3) * 2.4, (8 + rr()*4) * 3.4, false);
+    const x0 = -1400 + i * 240, z0 = -900 + rr() * 1800, sp = 3 + rr() * 3; cl.position.set(x0, 240 + rr() * 80, z0); town.add(cl);
+    anims.push(t => { cl.position.x = ((x0 + t * sp + 1600) % 3200 + 3200) % 3200 - 1600; }); }
+}
+M.bld = new THREE.MeshStandardMaterial();
+buildTown();
+
+// ================= 区画（真ん中から外へ、建てた順にうず巻き状） =================
+const BLOCKS = [];
+for(let i = -9; i <= 9; i++) for(let j = -9; j <= 9; j++) if(i || j) BLOCKS.push({ i, j, ring:Math.max(Math.abs(i), Math.abs(j)), ang:(Math.atan2(j, i) + Math.PI * 2.5) % (Math.PI * 2) });
+BLOCKS.sort((a,b) => a.ring - b.ring || a.ang - b.ang);
+const SLOTS = [[-1,1],[1,1],[-1,-1],[1,-1]];
+let lotOf = {};
+function startKey(s){
+  if(s.past || (s.done && s.doneAt)) return addDays(s.doneAt, -150);
+  const ps = plansOf(s.id); return ps.length ? ps.reduce((m,p) => p.date < m ? p.date : m, ps[0].date) : addDays(TODAY, 365);
+}
+function assignLots(){
+  lotOf = {};
+  const used = BLOCKS.map(() => 0); // 使った区画の数（4で満杯、-1は大きい建物）
+  [...S.sites].map(s => ({ s, k:startKey(s) })).sort((a,b) => a.k.localeCompare(b.k) || a.s.name.localeCompare(b.s.name, "ja")).forEach(({s}) => {
+    const large = isLarge(s);
+    const bi = large ? used.findIndex(u => u === 0) : used.findIndex(u => u >= 0 && u < 4);
+    if(bi < 0) return;
+    const b = BLOCKS[bi], cx = b.i * BLOCK, cz = b.j * BLOCK;
+    if(large){ used[bi] = -1; lotOf[s.id] = { x:cx, z:cz, rot:0, size:30, large:true, key:s.id, block:bi }; return; }
+    const [sx, sz] = SLOTS[used[bi]++], off = (BLOCK - ROADW) / 4;
+    lotOf[s.id] = { x:cx + sx * off, z:cz + sz * off, rot: sz > 0 ? 0 : Math.PI, size:15, large:false, key:s.id, block:bi };
+  });
+}
+// 家がある区画のまわりにだけ道路・街灯を通す
+const roadG = new THREE.Group(); scene.add(roadG);
+let roadKey = "";
+function buildRoads(visibleIds){
+  const blocks = new Set([-1]); visibleIds.forEach(id => { const l = lotOf[id]; if(l) blocks.add(l.block); });
+  const key = [...blocks].sort().join(","); if(key === roadKey) return; roadKey = key;
+  roadG.clear();
+  const asphalt = M.asphalt || (M.asphalt = new THREE.MeshStandardMaterial({ color:0x5f6469, roughness:.92 }));
+  const curb = mat("#d7d3c8"), white = new THREE.MeshBasicMaterial({ color:0xf1efe4 });
+  const edges = new Map(), corners = new Map();
+  [...blocks].forEach(bi => { const b = bi < 0 ? { i:0, j:0 } : BLOCKS[bi], cx = b.i * BLOCK, cz = b.j * BLOCK, h = BLOCK / 2;
+    [[cx - h, cz - h, cx + h, cz - h],[cx - h, cz + h, cx + h, cz + h],[cx - h, cz - h, cx - h, cz + h],[cx + h, cz - h, cx + h, cz + h]].forEach(e => edges.set(e.join(","), e));
+    [[cx-h,cz-h],[cx+h,cz-h],[cx-h,cz+h],[cx+h,cz+h]].forEach(p => corners.set(p.join(","), p)); });
+  edges.forEach(([x1, z1, x2, z2]) => { const horiz = z1 === z2, L = BLOCK + ROADW;
+    const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+    const rd = bx(roadG, horiz ? L : ROADW, .14, horiz ? ROADW : L, asphalt, mx, 0, mz, false); rd.receiveShadow = true;
+    for(const s of [-1, 1]) bx(roadG, horiz ? L : .5, .22, horiz ? .5 : L, curb, mx + (horiz ? 0 : s * (ROADW/2 + .25)), 0, mz + (horiz ? s * (ROADW/2 + .25) : 0), false);
+    for(let k = -L/2 + 4; k < L/2 - 4; k += 6) bx(roadG, horiz ? 3 : .18, .15, horiz ? .18 : 3, white, mx + (horiz ? k : 0), 0, mz + (horiz ? 0 : k), false); });
+  const pole = mat("#4c5257");
+  corners.forEach(([x, z]) => { bx(roadG, ROADW + 1, .145, ROADW + 1, asphalt, x, 0, z, false);
+    const lp = new THREE.Group(); lp.position.set(x + ROADW/2 + 1, 0, z + ROADW/2 + 1); roadG.add(lp);
+    bx(lp, .2, 6, .2, pole, 0, 0, 0, false); bx(lp, 1.4, .15, .2, pole, -.6, 6, 0, false); mk(GS, M.lamp, lp, -1.2, 5.9, 0, .7, .35, .7, false); });
+}
+
+// ================= 職人キャラ =================
+function makeChar(color, opt = {}){
+  const g = new THREE.Group();
+  const skin = mat("#f6d2b4"), suit = mat(opt.suit || "#3b4b5c"), dark = mat("#2a2f35");
+  mk(new THREE.CapsuleGeometry(.36, .5, 4, 10), suit, g, 0, 1.0, 0);              // からだ
+  bx(g, .78, .12, .5, mat("#e9edf1"), 0, 1.06, 0);                               // 反射ベルト
+  mk(GC, dark, g, -.17, .36, 0, .22, .72, .22); mk(GC, dark, g, .17, .36, 0, .22, .72, .22); // 足
+  const head = mk(GS, skin, g, 0, 1.78, 0, .78, .74, .74);
+  mk(GS, mat("#2a2f35"), g, -.14, 1.8, .34, .07, .1, .05); mk(GS, mat("#2a2f35"), g, .14, 1.8, .34, .07, .1, .05); // 目
+  mk(GS, mat("#f2a3a3"), g, -.24, 1.7, .3, .1, .06, .04, false); mk(GS, mat("#f2a3a3"), g, .24, 1.7, .3, .1, .06, .04, false); // ほっぺ
+  const helm = mk(new THREE.SphereGeometry(.5, 16, 10, 0, Math.PI*2, 0, Math.PI/2), mat(color, { roughness:.4 }), g, 0, 1.92, 0, .86, .78, .86);
+  mk(GC, mat(color, { roughness:.4 }), g, 0, 1.93, .1, .98, .05, .98);                // つば
+  if(opt.kantoku) bx(g, .3, .12, .02, mat("#1f4a73"), 0, 2.16, .34);                   // 監督マーク
+  const armR = new THREE.Group(); armR.position.set(.42, 1.25, 0); g.add(armR);
+  mk(new THREE.CapsuleGeometry(.11, .35, 3, 8), suit, armR, 0, -.25, 0);
+  if(opt.tool !== false) bx(armR, .08, .5, .08, mat("#8a5a34"), 0, -.55, .15), bx(armR, .32, .16, .16, mat("#6a7076"), 0, -.32, .25);
+  const armL = new THREE.Group(); armL.position.set(-.42, 1.25, 0); g.add(armL);
+  mk(new THREE.CapsuleGeometry(.11, .35, 3, 8), suit, armL, 0, -.25, 0);
+  g.userData = { armR, armL, head, phase:Math.random()*6 };
+  g.scale.setScalar(opt.scale || 1.25);
+  return g;
+}
+
+// ================= 工事の家を組み立てる =================
+const PAL = [["#f3f1ec","#3b3f44"],["#3a3f46","#2a2d31"],["#c79a6a","#3b3f44"],["#e8dcc6","#6b4a3a"],["#9aa7ad","#2f3439"],["#f6f3ea","#5a6470"]];
+const siteGroups = {};   // id -> {g, key}
+const sitesRoot = new THREE.Group(); scene.add(sitesRoot);
+function scaffold(p, w, h, d, y0){
+  const pipe = mat("#c9ced3"), plank = mat("#8f8a7c");
+  const xs = [], zs = [];
+  for(let x = -w/2; x <= w/2 + .01; x += w / Math.max(2, Math.round(w/1.8))) xs.push(x);
+  for(let z = -d/2; z <= d/2 + .01; z += d / Math.max(2, Math.round(d/1.8))) zs.push(z);
+  const pts = [...xs.map(x => [x,-d/2]), ...xs.map(x => [x,d/2]), ...zs.slice(1,-1).map(z => [-w/2,z]), ...zs.slice(1,-1).map(z => [w/2,z])];
+  pts.forEach(([x,z]) => bx(p, .1, h, .1, pipe, x, y0, z, false));
+  for(let y = 1.8; y < h; y += 1.8){
+    bx(p, w, .08, .08, pipe, 0, y0 + y, -d/2, false); bx(p, w, .08, .08, pipe, 0, y0 + y, d/2, false);
+    bx(p, .08, .08, d, pipe, -w/2, y0 + y, 0, false); bx(p, .08, .08, d, pipe, w/2, y0 + y, 0, false);
+    bx(p, w, .06, .5, plank, 0, y0 + y - .1, -d/2 + .3, false); bx(p, w, .06, .5, plank, 0, y0 + y - .1, d/2 - .3, false);
+  }
+  const net = (W, x, z, ry) => { const n = mk(new THREE.PlaneGeometry(W, h - .6), M.net, p, x, y0 + h/2 + .3, z, 1,1,1, false); n.rotation.y = ry; };
+  net(w, 0, d/2 + .06, 0); net(w, 0, -d/2 - .06, 0); net(d, w/2 + .06, 0, Math.PI/2); net(d, -w/2 - .06, 0, Math.PI/2);
+}
+let plotTex = null;
+function plotTexture(){ // 家のまわり：まだ何も建っていない区画と前の道
+  if(plotTex) return plotTex;
+  const N = 1024, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), k = N / 110, r = rng(5);
+  g.fillStyle = "#a9c77f"; g.fillRect(0, 0, N, N);
+  for(let i = 0; i < 2600; i++){ g.fillStyle = r() < .5 ? "rgba(70,110,40,.10)" : "rgba(255,255,220,.10)"; g.fillRect(r()*N, r()*N, 3 + r()*8, 3 + r()*8); }
+  // 区画（幅15m×奥行18m）
+  for(let row = 0; row < 2; row++) for(let i = -3; i <= 3; i++){
+    const x = 55 + i * 15.5 - 7.5, z = row ? 66 : 34.5;
+    g.fillStyle = r() < .3 ? "#c9b993" : "#b4cc8c"; g.fillRect(x*k, z*k, 15*k, 18*k);
+    g.strokeStyle = "#e9e4d6"; g.lineWidth = .25*k; g.strokeRect(x*k, z*k, 15*k, 18*k);
+    g.fillStyle = "#f3efe6"; [[x,z],[x+15,z],[x,z+18],[x+15,z+18]].forEach(([a,b]) => g.fillRect(a*k-3, b*k-3, 6, 6)); }
+  // 前の道（区画の間）
+  g.fillStyle = "#cfcac0"; g.fillRect(0, 53*k, N, 12*k); g.fillStyle = "#6b7075"; g.fillRect(0, 54.5*k, N, 9*k);
+  g.fillStyle = "#f2efe4"; for(let x = 2; x < 110; x += 6) g.fillRect(x*k, 58.8*k, 3*k, .25*k);
+  // 奥の道
+  g.fillStyle = "#6b7075"; g.fillRect(0, 2*k, N, 7*k); g.fillRect(0, 99*k, N, 7*k);
+  // まわりを地図になじませる
+  const gr = g.createRadialGradient(N/2, N/2, N*.32, N/2, N/2, N*.5); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,1)");
+  g.globalCompositeOperation = "destination-out"; g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  plotTex = new THREE.CanvasTexture(c); plotTex.colorSpace = THREE.SRGBColorSpace; plotTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return plotTex;
+}
+function buildSite(site, st, lot){
+  const g = new THREE.Group();
+  g.position.set(lot.x, 0, lot.z); g.rotation.y = lot.rot;
+  const r = rng(hash(site.name));
+  const L = !!lot.large;
+  const W = L ? 22 : 8.6 + r()*2.4, D = L ? 13 : 7 + r()*1.6, FL = L ? 2 : (r() < .78 ? 2 : 1), FH = 2.85, H = FL * FH, FB = .55;
+  const pal = PAL[Math.floor(r() * PAL.length)], roofT = L ? "shed" : (r() < .45 ? "shed" : "gable");
+  const F = st.F || {}, S2 = lot.size, cz = -1;
+  const building = st.status !== "done";
+  // 敷地
+  bx(g, S2 - .6, .1, S2 - .6, building ? "#cdb892" : (S.ageMap ? ageColor(st.age) : "#8bbd62"), 0, 0, 0, false);
+  if(!building){ bx(g, 3.2, .12, S2/2 - D/2 + cz + .6, "#cfccc4", W/2 - 1.6, 0, (D/2 + cz + S2/2) / 2 + .2, false); }
+  const hit = mk(GB, M.hit, g, 0, 6, 0, S2, 12, S2, false); hit.userData.site = site.id;
+  // 地縄
+  if(F.stakes){ const s = mat("#e9dfc7"), str = mat("#ffffff");
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b]) => bx(g, .15, .9, .15, s, a*W/2, 0, cz + b*D/2, false));
+    bx(g, W, .04, .04, str, 0, .5, cz - D/2, false); bx(g, W, .04, .04, str, 0, .5, cz + D/2, false); bx(g, .04, .04, D, str, -W/2, .5, cz, false); bx(g, .04, .04, D, str, W/2, .5, cz, false); }
+  // 基礎
+  if(F.found === "rebar"){ bx(g, W, .12, D, "#b8b6ae", 0, 0, cz, false);
+    for(let x = -W/2 + .5; x < W/2; x += .9) bx(g, .06, .06, D - .4, "#8b4a2b", x, .2, cz, false);
+    for(let z = -D/2 + .5; z < D/2; z += .9) bx(g, W - .4, .06, .06, "#8b4a2b", 0, .24, cz + z, false);
+    bx(g, W + .2, .7, .1, "#c9a66b", 0, 0, cz - D/2, false); bx(g, W + .2, .7, .1, "#c9a66b", 0, 0, cz + D/2, false); bx(g, .1, .7, D, "#c9a66b", -W/2, 0, cz, false); bx(g, .1, .7, D, "#c9a66b", W/2, 0, cz, false);
+  }else if(F.found === "done") bx(g, W, FB, D, "#bdbcb5", 0, 0, cz);
+  // 構造材（プレカット材の山）
+  if(F.lumber){ const wood = mat("#e2c08a"); for(let i = 0; i < 5; i++) bx(g, 5, .32, .9, wood, -S2/2 + 3.2, i * .34, S2/2 - 2.2 - (i%2)*.2, true);
+    bx(g, 5.3, .05, 1.3, mat("#2d7fd3"), -S2/2 + 3.2, 1.72, S2/2 - 2.3, false); }
+  // 骨組み
+  const post = mat(site.method === "se" ? "#e7c891" : "#d9b27c");
+  if(F.frame > 0 && F.walls == null){
+    const nx = Math.max(3, Math.round(W / 1.8)), nz = Math.max(3, Math.round(D / 1.8));
+    const pts = []; for(let i = 0; i <= nx; i++){ pts.push([-W/2 + i*W/nx, -D/2]); pts.push([-W/2 + i*W/nx, D/2]); }
+    for(let j = 1; j < nz; j++){ pts.push([-W/2, -D/2 + j*D/nz]); pts.push([W/2, -D/2 + j*D/nz]); pts.push([0, -D/2 + j*D/nz]); }
+    const show = Math.ceil(pts.length * Math.min(1, F.frame * 1.6));
+    pts.slice(0, show).forEach(([x,z]) => bx(g, .24, H, .24, post, x, FB, cz + z));
+    if(F.frame > .55) for(let f = 1; f <= FL; f++){ const y = FB + f * FH - .3;
+      bx(g, W + .2, .32, .24, post, 0, y, cz - D/2); bx(g, W + .2, .32, .24, post, 0, y, cz + D/2);
+      bx(g, .24, .32, D, post, -W/2, y, cz); bx(g, .24, .32, D, post, W/2, y, cz);
+      for(let i = 1; i < nz; i++) bx(g, W, .26, .2, post, 0, y, cz - D/2 + i*D/nz);
+      if(f < FL && F.frame > .8) bx(g, W, .12, D, mat("#cfae77"), 0, y + .32, cz); }
+    if(site.method === "se" && F.frame > .3) for(let i = 0; i <= nx; i += 2) bx(g, .3, .3, .3, mat("#6b7680"), -W/2 + i*W/nx, FB + FH - .5, cz - D/2 - .05, false); // SE金物
+  }
+  // 壁・窓
+  if(F.walls){
+    const wc = F.walls === "siding" ? pal[0] : F.walls === "wrap" ? "#f4f6f8" : "#c9a66b";
+    bx(g, W, H, D, mat(wc), 0, FB, cz);
+    if(F.walls === "wrap") for(let y = FB + .9; y < FB + H; y += 1.1) bx(g, W + .02, .05, D + .02, mat("#b9c7d6"), 0, y, cz, false);
+    if(F.windows){
+      const gm = F.lights ? M.glass : M.glassDark, fr = mat("#2b3035");
+      for(let f = 0; f < FL; f++){ const y = FB + f*FH + 1.05;
+        const n = L ? 6 : (f === 0 ? 2 : 3), ww = L ? 2.4 : 1.5;
+        for(let i = 0; i < n; i++){ const x = -W/2 + (i + .5) * W / n; if(f === 0 && !L && i === n-1) continue;
+          bx(g, ww + .14, 1.36, .14, fr, x, y - .07, cz + D/2, false); bx(g, ww, 1.2, .16, gm, x, y, cz + D/2, false);
+          if(L || f > 0) bx(g, ww, 1.2, .16, gm, x, y, cz - D/2, false); }
+        bx(g, .16, 1.1, 1.4, gm, -W/2, y, cz, false); bx(g, .16, 1.1, 1.4, gm, W/2, y, cz + D*.2, false);
+        if(f === 0 && !L) { bx(g, 2.8, 2.1, .16, gm, W/2 - 2, FB, cz + D/2, false); } }
+      if(F.walls === "siding") bx(g, 1.1, 2.1, .18, mat("#7a5638"), -W/2 + 1.4, FB, cz + D/2, false); // 玄関
+    }
+  }
+  // 屋根
+  if(F.roof){
+    const rc = F.roof === "done" ? mat(pal[1]) : mat("#c39d64");
+    const top = FB + (F.walls || F.frame >= 1 ? H : 0);
+    if(roofT === "gable"){ const rf = mk(GPRISM, rc, g, 0, top, cz, D + 1.1, 2.1, W + 1.1); rf.rotation.y = Math.PI/2; }
+    else { const rf = mk(GWEDGE, rc, g, 0, top, cz, D + 1, L ? 1.6 : 1.8, W + 1); rf.rotation.y = Math.PI/2; }
+    if(F.roof === "sheath") bx(g, W + 1.2, .06, .5, mat("#3b4148"), 0, top + .05, cz + D/2 + .25, false);
+  }
+  // 足場
+  if(F.scaffold && (F.found === "done")) scaffold(g, W + 1.8, H + 1.6 + (F.roof ? 1.6 : 0), D + 1.8, FB - .5);
+  // 工事看板
+  if(building){ const sg = new THREE.Group(); sg.position.set(-S2/2 + 1.4, 0, S2/2 - .9); g.add(sg);
+    bx(sg, .1, 1.6, .1, "#8a8f94", -.6, 0, 0, false); bx(sg, .1, 1.6, .1, "#8a8f94", .6, 0, 0, false);
+    bx(sg, 1.6, 1.1, .08, "#ffffff", 0, 1.2, .05); bx(sg, 1.6, .26, .09, "#1f4a73", 0, 2.04, .05, false); bx(sg, .6, .14, .1, "#f08a24", 0, 1.6, .06, false); }
+  // 完成：庭・木・車・ポスト
+  if(st.status === "done" || F.complete){
+    const age = st.age || 0, ts = .55 + Math.min(1.2, age * .09);
+    const tree = new THREE.Group(); tree.position.set(-W/2 - .3, 0, S2/2 - 2.2); g.add(tree);
+    mk(GC, mat("#7a5a3c"), tree, 0, 1.1*ts, 0, .3*ts, 2.2*ts, .3*ts); mk(new THREE.IcosahedronGeometry(1,0), mat(age > 5 ? "#3f7d3a" : "#5c9a48"), tree, 0, 2.9*ts, 0, 1.4*ts, 1.6*ts, 1.4*ts);
+    for(let x = -S2/2 + .6; x < W/2 - 3.6; x += 1.2) mk(GS, mat("#4c8a3f"), g, x, .45, S2/2 - .6, 1.1, .9, .8);
+    bx(g, .3, 1, .3, "#3b4148", W/2 - 4, 0, S2/2 - .7); bx(g, .5, .35, .35, "#d64532", W/2 - 4, 1, S2/2 - .7, false);
+    if(!L){ const car = new THREE.Group(); car.position.set(W/2 - 1.6, 0, S2/2 - 3); car.rotation.y = Math.PI/2; g.add(car);
+      const cc = ["#f4f6f8","#2f3439","#b7c2cc","#9b2f2f","#2e5c8a"][Math.floor(r()*5)];
+      bx(car, 3.6, .8, 1.6, cc, 0, .3, 0); bx(car, 2, .65, 1.45, M.glassDark, -.2, 1.05, 0); bx(car, 2.02, .1, 1.47, cc, -.2, 1.68, 0, false);
+      [[-1.1,.8],[1.1,.8],[-1.1,-.8],[1.1,-.8]].forEach(([x,z]) => { const w = mk(GC, "#222", car, x, .32, z, .64, .3, .64, false); w.rotation.x = Math.PI/2; }); }
+  }
+  // 点検の旗
+  if(st.status === "done" && st.insp && (st.insp.st === "soon" || st.insp.st === "over")){
+    const fl = new THREE.Group(); fl.position.set(-S2/2 + 1.2, 0, S2/2 - 1.2); g.add(fl);
+    bx(fl, .14, 4.2, .14, "#e9edf1", 0, 0, 0); const flag = bx(fl, 1.6, 1, .05, st.insp.st === "over" ? "#d64532" : "#f08a24", .85, 3.1, 0, false);
+    anims.push({ g, f:t => flag.rotation.y = Math.sin(t*3 + lot.x) * .25 });
+  }
+  // 職人・クレーン・トラック
+  const act = (st.active || []).filter(p => p.status !== "未連絡");
+  let ci = 0;
+  act.forEach(p => { const t = normTrade(p.trade), n = Math.min(4, Number(p.count) || 1), c = crew(t);
+    for(let k = 0; k < n; k++){ const ch = makeChar(c.c); const a = ci * 1.7 + .5, onRoof = t === "屋根" && F.roof;
+      const rr = Math.max(W, D) / 2 + 1.2;
+      if(onRoof) ch.position.set(-W/3 + k * 1.6, FB + H + 1.4, cz + .2);
+      else if(t === "基礎") ch.position.set(-W/3 + (k%2) * 2.6, .2, cz - D/4 + Math.floor(k/2) * 2.6);
+      else if(t === "大工" && F.frame < 1) ch.position.set(-W/2 + 1 + k * 2, FB + (k % 2 ? FH : 0), cz + D/2 - .6);
+      else ch.position.set(Math.cos(a) * rr * .8, 0, cz + D/2 + 1.6 + Math.sin(a) * .8);
+      ch.rotation.y = onRoof ? 0 : Math.atan2(-ch.position.x, cz - ch.position.z);
+      ch.userData.kind = "work"; g.add(ch); ci++; } });
+  if(act.some(p => normTrade(p.trade) === "大工") && F.frame < 1){ // ラフタークレーン
+    const cr = new THREE.Group(); cr.position.set(W/2 + 2.2, 0, S2/2 + 2.5); cr.rotation.y = -Math.PI/2; g.add(cr);
+    bx(cr, 6.5, 1.4, 2.4, "#f2f2ee", 0, .5, 0); bx(cr, 1.6, 1.4, 2, "#d64532", 2.4, 1.9, 0);
+    const boom = new THREE.Group(); boom.position.set(-1.2, 2.4, 0); cr.add(boom);
+    boom.rotation.order = "YXZ"; bx(boom, .6, .6, 13, "#e8b21c", 0, -.3, 6.5); boom.rotation.x = -.85; boom.rotation.y = -.6;
+    bx(cr, .5, .5, .5, "#d64532", -1.2, 2.2, 0); const hook = bx(boom, .08, 4, .08, "#333", 0, -4, 12.8, false);
+    anims.push({ g, f:t => boom.rotation.y = -.6 + Math.sin(t * .4) * .35 });
+  }
+  const dl = deliveries(S.view, site.id);
+  if(dl.length){ const tr = new THREE.Group(); g.add(tr); tr.position.set(S2/2 - 4, 0, S2/2 + 2.4); tr.rotation.y = Math.PI/2;
+    bx(tr, 2, 2.2, 2.3, "#f4f6f8", 2.6, .45, 0); bx(tr, .1, .9, 2, M.glassDark, 3.62, 1.4, 0, false); bx(tr, 4.6, .3, 2.4, "#7d868e", -.7, .6, 0);
+    if(dl.some(x => /生コン/.test(x.o.item))){ const drum = mk(new THREE.CylinderGeometry(.9, 1.2, 3.6, 12), "#e8e4da", tr, -.8, 1.9, 0); drum.rotation.z = Math.PI/2 + .25; bx(tr, 3.8, .14, .2, "#f08a24", -.8, 1.9, 1.15, false); anims.push({ g, f:t => drum.rotation.x = t * 2 }); }
+    else bx(tr, 4, 1.1, 2, dl.some(x => /材|合板|木|集成|クロス|断熱/.test(x.o.item)) ? "#e2c08a" : "#a9b3bb", -.8, .9, 0);
+    [[-2,1],[2,1],[-2,-1],[2,-1]].forEach(([x,z]) => { const w = mk(GC, "#222", tr, x, .42, z, .84, .36, .84, false); w.rotation.x = Math.PI/2; });
+    tr.userData.arrive = performance.now(); anims.push({ g, f:() => { const k = Math.min(1, (performance.now() - tr.userData.arrive) / 3500), e = 1 - Math.pow(1-k, 3); tr.position.x = S2/2 - 4 - (1 - e) * 46; } });
+  }
+  // 上棟のお祝い
+  if(st.joto && site.method){ const n = 160, geo = new THREE.BufferGeometry(), pos = new Float32Array(n*3), colA = new Float32Array(n*3), cc = new THREE.Color(), seeds = [];
+    for(let i = 0; i < n; i++){ seeds.push([(Math.random()-.5)*W*1.6, Math.random()*14, (Math.random()-.5)*D*1.6, Math.random()]); cc.set(["#f08a24","#e46c98","#e8b21c","#2d7fd3","#ffffff"][i%5]); colA.set([cc.r,cc.g,cc.b], i*3); }
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(colA, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size:.5, vertexColors:true })); g.add(pts);
+    anims.push({ g, f:t => { seeds.forEach(([x,y,z,s], i) => { const yy = FB + H + 12 - ((y + t * (2 + s*2)) % 14); pos.set([x + Math.sin(t*2 + i) * .4, yy, cz + z], i*3); }); geo.attributes.position.needsUpdate = true; } });
+  }
+  g.traverse(o => o.isMesh && o.material !== M.hit && (o.userData.site = site.id));
+  return g;
+}
+function ageColor(age){ const k = Math.min(1, (age || 0) / 15); return "#" + new THREE.Color().setHSL(.33 - k * .27, .55, .58 - k * .1).getHexString(); }
+
+// ================= 監督の巡回ルート =================
+const routeG = new THREE.Group(); scene.add(routeG);
+let kantoku = null;
+function buildRoute(){
+  routeG.clear(); kantoku = null;
+  const stops = S.sites.filter(s => { const st = siteState(s, S.view); return st.status === "building" && st.active && st.active.length && lotOf[s.id]; })
+    .map(s => lotOf[s.id]);
+  if(stops.length < 2) return;
+  // 近い順に回る
+  const order = [stops.shift()]; while(stops.length){ const l = order[order.length-1]; stops.sort((a,b) => Math.hypot(a.x-l.x,a.z-l.z) - Math.hypot(b.x-l.x,b.z-l.z)); order.push(stops.shift()); }
+  const pts = []; order.forEach((l, i) => { const p = new THREE.Vector3(l.x, .4, l.z + (l.rot ? -1 : 1) * 12); if(i){ const q = pts[pts.length-1]; pts.push(new THREE.Vector3(p.x, .4, q.z)); } pts.push(p); });
+  for(let i = pts.length - 1; i > 0; i--) if(pts[i].distanceTo(pts[i-1]) < .5) pts.splice(i, 1);
+  const path = new THREE.CurvePath(); for(let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(pts[i-1], pts[i]));
+  const len = path.getLength();
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(path.getSpacedPoints(Math.ceil(len / 3))), new THREE.LineDashedMaterial({ color:0xffffff, dashSize:3, gapSize:2.4, transparent:true, opacity:.9 }));
+  line.computeLineDistances(); routeG.add(line);
+  // 監督の社用車
+  kantoku = new THREE.Group(); routeG.add(kantoku);
+  const car = new THREE.Group(); kantoku.add(car);
+  bx(car, 1.5, .9, 3.4, "#f4f6f8", 0, .3, 0); bx(car, 1.45, .8, 2.2, "#f4f6f8", 0, 1.2, -.4); bx(car, 1.47, .5, 2, M.glassDark, 0, 1.3, -.4, false);
+  bx(car, 1.52, .22, 3.42, "#1f4a73", 0, .75, 0, false); bx(car, .5, .3, .5, "#f08a24", 0, 2, -.4, false);
+  [[-.7,1.1],[.7,1.1],[-.7,-1.1],[.7,-1.1]].forEach(([x,z]) => { const w = mk(GC, "#222", car, x, .3, z, .6, .25, .6, false); w.rotation.z = Math.PI/2; });
+  kantoku.userData = { path, len, car };
+}
+// ================= 町を更新 =================
+let selRing = null;
+function refreshTown(){
+  const seen = new Set();
+  S.sites.forEach(s => {
+    const lot = lotOf[s.id]; if(!lot) return;
+    const st = siteState(s, S.view); seen.add(s.id);
+    const key = JSON.stringify([st.status, st.F, (st.active||[]).map(p => p.trade + p.count + p.status), deliveries(S.view, s.id).length, st.insp && st.insp.st, st.status === "done" ? Math.floor(st.age) : 0, S.ageMap, st.joto, lot.key]);
+    const cur = siteGroups[s.id];
+    if(cur && cur.key === key) return;
+    if(cur){ sitesRoot.remove(cur.g); for(let i = anims.length - 1; i >= 0; i--) if(anims[i].g === cur.g) anims.splice(i, 1); }
+    if(st.status === "none"){ delete siteGroups[s.id]; return; }
+    const g = buildSite(s, st, lot); sitesRoot.add(g); siteGroups[s.id] = { g, key, st };
+  });
+  Object.keys(siteGroups).forEach(id => { if(!seen.has(id)){ sitesRoot.remove(siteGroups[id].g); delete siteGroups[id]; } });
+  buildRoads(Object.keys(siteGroups));
+  buildRoute();
+  updateHUD();
+}
+
+// ================= ラベル（家の上の吹き出し） =================
+const labelEls = {};
+function syncLabels(){
+  const box = $("#labels");
+  S.sites.forEach(s => {
+    let el = labelEls[s.id];
+    if(!el){ el = document.createElement("div"); el.className = "lb"; el.dataset.site = s.id; el.addEventListener("click", e => { e.stopPropagation(); select(s.id); }); box.appendChild(el); labelEls[s.id] = el; }
+    const st = siteState(s, S.view), sg = siteGroups[s.id];
+    if(!sg || !lotOf[s.id]){ el.style.display = "none"; el.dataset.vis = "0"; return; }
+    el.dataset.vis = "1";
+    const crewN = (st.active||[]).reduce((n,p) => n + (Number(p.count)||0), 0);
+    if(st.status === "done"){
+      el.className = "lb done" + (S.sel === s.id ? " sel" : "");
+      const ins = st.insp && (st.insp.st === "soon" || st.insp.st === "over");
+      el.innerHTML = `${esc(s.name)}<span class="st">築${Math.floor(st.age)}年</span>${ins ? `<span class="tag">${esc(st.insp.label.replace("点検",""))}点検</span>` : ""}`;
+      el.dataset.far = ins ? "0" : "1";
+    }else{
+      const warn = (st.active||[]).some(p => p.status === "未連絡") || plansOf(s.id).some(p => p.status === "未連絡" && p.date >= S.view && dayDiff(S.view, p.date) <= 7);
+      el.className = "lb" + (warn ? " warn" : "") + (S.sel === s.id ? " sel" : "");
+      const stage = st.status === "planned" ? (st.startIn ? `着工まで${st.startIn}日` : "着工準備") : st.current.length ? st.current.map(short).join("・") : st.synth ? "工事中" : "次：" + short(st.next || "");
+      el.innerHTML = `<span class="dot">${crewN || (st.pct >= 0 ? "" : "")}</span><b>${esc(s.name)}</b><span class="st">${esc(stage)} ${st.status === "planned" ? "" : st.pct + "%"}</span>`;
+      if(!crewN) el.querySelector(".dot").innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg>';
+      el.dataset.far = "0";
+    }
+  });
+}
+const _v = new THREE.Vector3();
+function placeLabels(){
+  const w = innerWidth, h = innerHeight, dist = camera.position.distanceTo(controls.target);
+  for(const id in labelEls){
+    const el = labelEls[id]; if(el.dataset.vis !== "1") continue;
+    const lot = lotOf[id], sg = siteGroups[id]; if(!lot || !sg) continue;
+    const top = sg.st.status === "done" ? 10.5 : 12.5;
+    _v.set(lot.x, lot.large ? 15 : top, lot.z).project(camera);
+    const mini = el.dataset.far === "1" && dist > 260 && S.sel !== id;
+    el.classList.toggle("mini", mini); el.classList.toggle("cmp", dist > 300 && S.sel !== id);
+    const hide = _v.z > 1 || _v.x < -1.1 || _v.x > 1.1 || _v.y < -1.1 || _v.y > 1.1;
+    el.style.opacity = hide ? 0 : 1; el.style.pointerEvents = hide ? "none" : "auto";
+    if(!hide) el.style.transform = `translate(${(_v.x * .5 + .5) * w}px,${(-_v.y * .5 + .5) * h}px) translate(-50%,-100%)`;
+  }
+}
+
+// ================= 空と時間帯 =================
+const skyCanvas = document.createElement("canvas"); skyCanvas.width = 2; skyCanvas.height = 256;
+const skyTex = new THREE.CanvasTexture(skyCanvas); skyTex.colorSpace = THREE.SRGBColorSpace; scene.background = skyTex;
+let night = 0, lastSky = "";
+const sunOff = new THREE.Vector3(-160, 260, 120);
+function hourNow(){ const m = S.hour; if(m === "day") return 13; if(m === "eve") return 17.6; if(m === "night") return 21; const d = new Date(); return d.getHours() + d.getMinutes()/60; }
+function updateSky(){
+  const h = hourNow();
+  const day0 = h < 5 || h >= 19.5 ? 0 : h < 7 ? (h - 5) / 2 : h > 17.2 ? Math.max(0, (19.5 - h) / 2.3) : 1;
+  const day = S.raining ? day0 * .62 : day0;
+  const dusk = h > 16 && h < 19.6 ? Math.max(0, 1 - Math.abs(h - 17.9) / 1.7) : h > 5 && h < 7.5 ? Math.max(0, 1 - Math.abs(h - 6.3) / 1.2) : 0;
+  const key = day.toFixed(2) + dusk.toFixed(2) + S.raining; if(key === lastSky) return; lastSky = key;
+  night = 1 - day;
+  const top = new THREE.Color("#16233d").lerp(new THREE.Color(S.raining ? "#8a97a3" : "#5fa8de"), day), bot = new THREE.Color("#2e4566").lerp(new THREE.Color("#d8eef8"), day).lerp(new THREE.Color("#f6b27a"), dusk * .7);
+  const g = skyCanvas.getContext("2d"), gr = g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0, "#" + top.getHexString()); gr.addColorStop(.62, "#" + bot.getHexString()); gr.addColorStop(1, "#" + bot.getHexString());
+  g.fillStyle = gr; g.fillRect(0,0,2,256); skyTex.needsUpdate = true;
+  scene.fog.color.copy(bot);
+  hemi.intensity = .6 + day * .55; hemi.color.set("#9fb7e0").lerp(new THREE.Color("#dff2ff"), day);
+  sun.intensity = .5 + day * 1.95; sun.color.set("#9fb3e8").lerp(new THREE.Color("#fff1dc"), day).lerp(new THREE.Color("#ffb070"), dusk * .6);
+  sunOff.set(-160 + dusk * 60, 120 + day * 140, 120);
+  renderer.toneMappingExposure = .95 + day * .1;
+  M.glass.emissiveIntensity = night * 1.4; M.lamp.emissiveIntensity = night * 3; M.bld.emissiveIntensity = night * 1.1;
+  M.water.color.set("#1e3a57").lerp(new THREE.Color("#3f86b8"), day); M.river.color.copy(M.water.color);
+  document.documentElement.style.background = "#" + bot.getHexString();
+}
+
+// ================= 選ぶ・カメラ移動 =================
+let fly = null;
+function flyTo(x, z, dist = 95){
+  const dir = camera.position.clone().sub(controls.target).setY(0).normalize();
+  const pol = dist < 800 ? .95 : .5; dir.multiplyScalar(Math.sin(pol)).setY(Math.cos(pol));
+  const tgt = new THREE.Vector3(x, 0, z);
+  fly = { t0:performance.now(), from:controls.target.clone(), to:tgt, cFrom:camera.position.clone(), cTo:tgt.clone().add(dir.multiplyScalar(dist)) };
+}
+function select(id, opt = {}){
+  S.sel = id;
+  const lot = lotOf[id];
+  if(lot && !opt.noFly) flyTo(lot.x, lot.z + (innerWidth < 820 ? 18 : 0), lot.large ? 120 : 85);
+  if(selRing){ scene.remove(selRing); selRing = null; }
+  if(lot){ selRing = new THREE.Mesh(new THREE.RingGeometry(lot.size * .62, lot.size * .68, 48), M.ring); selRing.rotation.x = -Math.PI/2; selRing.position.set(lot.x, .3, lot.z); scene.add(selRing); }
+  renderSheet(); syncLabels(); renderStrip();
+}
+function deselect(){ S.sel = null; if(selRing){ scene.remove(selRing); selRing = null; } $("#sheet").classList.remove("show"); document.body.classList.remove("has-sheet"); syncLabels(); renderStrip(); }
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+canvas.addEventListener("pointerdown", e => { down = { x:e.clientX, y:e.clientY, t:performance.now() }; fly = null; });
+canvas.addEventListener("pointerup", e => {
+  if(!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 7 || performance.now() - down.t > 600) return;
+  ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, camera);
+
+  const hits = ray.intersectObjects(sitesRoot.children, true);
+  const h = hits.find(x => x.object.userData.site);
+  if(h) select(h.object.userData.site); else if(S.sel) deselect();
+});
+
+// ================= UI：HUD・カード =================
+function counts(d){
+  let b = 0, dn = 0, cr = 0, ins = 0;
+  S.sites.forEach(s => { const st = siteState(s, d); if(st.status === "building" || st.status === "planned") b++; if(st.status === "done"){ dn++; if(st.insp && (st.insp.st === "soon" || st.insp.st === "over")) ins++; }
+    (st.active||[]).forEach(p => cr += Number(p.count) || 0); });
+  return { b, dn, cr, ins };
+}
+function updateHUD(){
+  const c = counts(S.view), isToday = S.view === TODAY;
+  $("#hdate").textContent = innerWidth < 600 ? `${fmtMD(S.view)}${isToday ? "" : " 過去"}` : `濱崎組タウン・${fmtJ(S.view)}${isToday ? "" : "（タイムマシン中）"}`;
+  const w = wxOn(S.view), wk = w ? wKind(w.code, w.pop) : null;
+  $("#stats").innerHTML = (w ? `<span class="chip wx" title="松山の天気（${esc(WX.src)}）"><i class="wi">${WICON[wk]}</i><b style="font-size:15px">${wName(wk)}</b><span>${Math.round(w.tmax)}°/${Math.round(w.tmin)}°・雨${w.pop}%</span></span>` : "") + `<span class="chip"><span>工事中</span><b>${c.b}</b></span><span class="chip"><span>完成</span><b>${c.dn}</b></span><span class="chip o"><span>今日の職人</span><b>${c.cr}</b><span>人</span></span>`;
+  const n = notifications(TODAY).filter(x => x.g !== "tomorrow").length;
+  const nb = $("#nbadge"); nb.hidden = !n; nb.textContent = n;
+  const dd = dayDiff(S.view, TODAY);
+  $("#tdate").textContent = isToday ? `今日 ${fmtMD(S.view)}` : fmtJ(S.view);
+  $("#tsub").textContent = isToday ? "タイムマシン：左へ動かすと過去の町" : dd > 0 ? (dd >= 365 ? `${(dd/365).toFixed(1)}年前の町` : `${dd}日前の町`) : `${-dd}日後の予定`;
+  syncLabels(); renderStrip();
+  if(S.sel) renderSheet();
+}
+function ringSvg(p, col = "#1f4a73"){
+  const r = 19, c = 2 * Math.PI * r;
+  return `<svg class="ring" viewBox="0 0 46 46"><circle cx="23" cy="23" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".12" stroke-width="6"/><circle cx="23" cy="23" r="${r}" fill="none" stroke="${col}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${c * p / 100} ${c}" transform="rotate(-90 23 23)"/><text x="23" y="27.5" text-anchor="middle" font-size="12" font-weight="900" fill="currentColor">${p}</text></svg>`;
+}
+function renderStrip(){
+  const act = S.sites.map(s => ({ s, st:siteState(s, S.view) })).filter(x => x.st.status === "building" || x.st.status === "planned")
+    .sort((a,b) => (b.st.active||[]).length - (a.st.active||[]).length || b.st.pct - a.st.pct);
+  $("#strip").innerHTML = act.map(({s, st}) => {
+    const who = [...new Map((st.active||[]).map(p => [normTrade(p.trade), p])).values()];
+    return `<button class="card ${S.sel === s.id ? "sel" : ""}" data-site="${esc(s.id)}">${ringSvg(st.pct, st.status === "planned" ? "#9aa5af" : "#1f4a73")}
+      <span style="flex:1;min-width:0"><b>${esc(s.name)} <span class="mtag mt-${s.method}">${s.method === "se" ? "SE" : "在来"}</span></b>
+      <span class="m">${st.status === "planned" ? `着工まで${st.startIn ?? "-"}日・${esc(st.next || "")}から` : st.current.length ? "今日：" + st.current.map(short).join("・") : "次：" + esc(short(st.next || "完了待ち"))}</span>
+      <span class="who">${who.length ? who.map(p => `<i class="hel" style="background:${crew(p.trade).c}"></i>`).join("") + ` ${(st.active||[]).reduce((n,p) => n + (Number(p.count)||0), 0)}人` : "職人なし"}</span></span></button>`;
+  }).join("");
+}
+$("#strip").addEventListener("click", e => { const b = e.target.closest("[data-site]"); if(b) select(b.dataset.site); });
+
+// ================= 詳細シート =================
+function renderSheet(){
+  const s = siteById(S.sel); if(!s){ deselect(); return; }
+  const st = siteState(s, S.view), sh = $("#sheet");
+  let h = `<div class="grab"></div><div class="sh-h"><div><h2>${esc(s.name)}</h2><div class="meta"><span class="mtag mt-${s.method}">${METHODS[s.method]}</span>${isLarge(s) ? "中・大規模木造　" : ""}${st.status === "done" ? `${fmtYM(s.doneAt)} 完成` : st.status === "planned" ? "着工準備中" : st.status === "none" ? "まだ建っていません" : "工事中"}</div></div><button class="x" id="sh-x" aria-label="閉じる">×</button></div>`;
+  if(st.status === "done"){
+    const y = Math.floor(st.age), m = Math.floor((st.age - y) * 12);
+    const ins = inspections(s, S.view);
+    h += `<div class="age"><div><b>${y}<small style="font-size:13px">年</small>${m}<small style="font-size:13px">ヶ月</small></b><span>築年数</span></div><div><b>${ins.filter(x => x.st === "done").length}<small style="font-size:13px">/${ins.length}</small></b><span>点検ずみ</span></div><div><b style="font-size:18px">${st.insp ? esc(st.insp.label.replace("点検","")) : "—"}</b><span>次の点検</span></div></div>`;
+    h += `<div class="sec"><h3>アフター点検（目安）</h3>${ins.map(x => `<div class="row"><div class="ic" style="color:${x.st === "done" ? "var(--green)" : x.st === "over" ? "var(--red)" : x.st === "soon" ? "var(--mikan)" : "var(--sub)"}">${IC.flag}</div><div class="tx"><b>${x.label}</b><span>${fmtJ(x.due)}${x.doneAt ? `・${fmtMD(x.doneAt)}に実施` : ""}</span></div>
+      ${x.st === "done" ? `<span class="pill p-g">済み</span>` : x.st === "later" ? `<span class="pill p-n">これから</span>` : `<button class="btn ${x.st === "over" || x.st === "old" ? "o" : "pri"}" style="min-height:38px;font-size:13px;padding:0 12px" data-insp="${x.key}">点検した</button>`}</div>`).join("")}</div>
+      <div class="note">点検の時期（6ヶ月・1年・2年・5年・10年）は目安です。会社の点検ルールに合わせて変えられます。</div>`;
+  }else if(st.status === "none"){
+    h += `<div class="empty" style="margin-top:12px">この日付ではまだ建っていません。下の「今日」で今の町に戻れます。</div>`;
+  }else{
+    h += `<div class="big"><div class="pct">${st.pct}<small>%</small></div><div style="flex:1"><div class="bar"><i style="width:${st.pct}%"></i></div><div class="note" style="margin-top:6px">${st.status === "planned" ? `着工まで あと${st.startIn ?? "-"}日` : st.current.length ? "いま：" + st.current.map(short).join("・") : "次：" + esc(st.next || "—")}</div></div></div>`;
+    if(st.list){ const by = st.by;
+      h += `<div class="steps">${st.list.map(t => { const d = by[t].every(p => (p.dateTo || p.date) < S.view), a = st.current.includes(t);
+        return `<span class="stp ${d ? "d" : a ? "a" : ""}">${d ? "✓ " : ""}${esc(short(t))}</span>`; }).join("")}</div>`; }
+    const act = st.active || [];
+    h += `<div class="sec"><h3>今日入っている職人 <span>${act.reduce((n,p) => n + (Number(p.count)||0), 0)}人</span></h3>${act.length ? act.map(p => { const c = crew(p.trade);
+      return `<div class="row"><div class="ic"><i class="hel" style="width:22px;height:20px;background:${c.c}"></i></div><div class="tx"><b>${esc(c.j)}　${esc(p.company || "")}</b><span>${p.count ? esc(p.count) + "名・" : ""}${p.dateTo ? fmtMD(p.date) + "〜" + fmtMD(p.dateTo) : fmtMD(p.date)}　キャラ：${esc(c.n)}</span></div><span class="pill ${p.status === "確定" ? "p-g" : p.status === "連絡済" ? "p-o" : "p-r"}">${esc(p.status)}</span></div>`; }).join("") : `<div class="empty">今日はだれも入っていません。</div>`}</div>`;
+    // 材料（今日〜14日）
+    const ords = []; plansOf(s.id).forEach(p => toArr(p.orders).forEach(o => { const d = o.deliver || p.date; if(d >= addDays(S.view, -1) && dayDiff(S.view, d) <= 14) ords.push({ p, o, d }); }));
+    ords.sort((a,b) => a.d.localeCompare(b.d));
+    h += `<div class="sec"><h3>材料の納品（2週間以内）</h3>${ords.length ? ords.map(({o,d}) => `<div class="row"><div class="ic" style="color:var(--green)">${IC.truck}</div><div class="tx"><b>${esc(o.item || "材料")}</b><span>${d === S.view ? "今日" : d === addDays(S.view,1) ? "明日" : fmtMD(d)}・${esc(o.qty || "")} ${esc(o.supplier || "")}</span></div><span class="pill ${o.status === "納品済" ? "p-g" : o.status === "発注済" ? "p-o" : "p-r"}">${esc(o.status || "未発注")}</span></div>`).join("") : `<div class="empty">予定はありません。</div>`}</div>`;
+    // これからの職人
+    const up = plansOf(s.id).filter(p => p.date > S.view && dayDiff(S.view, p.date) <= 21).sort((a,b) => a.date.localeCompare(b.date));
+    h += reportBlock(s);
+    h += `<div class="sec"><h3>これから入る職人（3週間）</h3>${up.length ? up.map(p => { const c = crew(p.trade); return `<div class="row"><div class="ic"><i class="hel" style="width:22px;height:20px;background:${c.c}"></i></div><div class="tx"><b>${fmtMD(p.date)}　${esc(c.j)}</b><span>${esc(p.company || "")} ${p.count ? esc(p.count) + "名" : ""}</span></div><span class="pill ${p.status === "確定" ? "p-g" : p.status === "連絡済" ? "p-o" : "p-r"}">${esc(p.status)}</span></div>`; }).join("") : `<div class="empty">予定はありません。</div>`}</div>`;
+  }
+  h += st.status === "done" ? `<div class="act"><button class="btn" id="sh-fit">町を見わたす</button></div>`
+    : `<div class="act"><button class="btn pri f" data-k2="day">この現場の段取り</button><button class="btn f" data-k2="gantt">工程表</button></div><div class="act" style="margin-top:8px"><button class="btn f" data-k2="rep">今日の日報を書く</button><button class="btn" id="sh-fit">町を見わたす</button></div>`;
+  sh.innerHTML = h; sh.classList.add("show"); document.body.classList.add("has-sheet");
+  $("#sh-x").onclick = deselect;
+  $("#sh-fit").onclick = () => { flyTo(0, 0, 420); };
+  sh.querySelectorAll("[data-k2]").forEach(b => b.onclick = () => { const k = b.dataset.k2;
+    if(k === "day") kOpen([{ change:"site", value:s.name }, { act:"day", d:TODAY }], `${s.name}　段取り・手配`);
+    if(k === "gantt") kOpen([{ change:"site", value:"" }, { act:"view", v:"gantt" }, { change:"ganttsite", value:s.name }], `${s.name}　工程表`);
+    if(k === "rep") kOpen([{ act:"todayrep" }], "今日の監督日報"); });
+  sh.querySelectorAll("[data-insp]").forEach(b => b.onclick = () => markInsp(s.id, b.dataset.insp));
+}
+async function markInsp(id, key){
+  S.inspDone[id] = { ...(S.inspDone[id] || {}), [key]: TODAY };
+  if(S.mode === "firebase" && S.fb) { try{ await S.fb.set(S.fb.ref(S.fb.db, `kantoku_meta/machi/inspect/${id}/${key}`), TODAY); }catch(e){ toast("warn", "保存できませんでした", String(e.message || e)); } }
+  else lsSet("machi_insp", S.inspDone);
+  toast("flag", "点検ずみにしました", "旗が消えます");
+  refreshTown();
+}
+
+// ================= パネル =================
+function openPanel(name){
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("show", p.id === "p-" + name && !p.classList.contains("show")));
+  if(name === "notif") renderNotif(); if(name === "houses") renderHouses(); if(name === "board") renderBoard(); if(name === "menu") renderMenu();
+}
+document.querySelectorAll("[data-open]").forEach(b => b.addEventListener("click", () => openPanel(b.dataset.open)));
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest(".panel").classList.remove("show")));
+function closePanels(){ document.querySelectorAll(".panel").forEach(p => p.classList.remove("show")); }
+function renderNotif(){
+  const ns = notifications(TODAY);
+  $("#n-sub").textContent = `${fmtJ(TODAY)}　工程表と材料の手配から`;
+  const G = [["today","今日","#1f4a73"],["todo","要対応","#d64532"],["tomorrow","明日","#5b6670"],["insp","アフター点検","#f08a24"]];
+  $("#n-body").innerHTML = G.map(([g,l,c]) => { const xs = ns.filter(x => x.g === g); if(!xs.length) return "";
+    return `<div class="grp"><i style="background:${c}"></i>${l}（${xs.length}）</div>` + xs.map(x => `<button class="nt" data-site="${esc(x.site)}"><span class="ic" style="background:${x.col || NCOL[x.ic]}">${IC[x.ic]}</span><span><b>${esc(x.t)}</b><span>${esc(x.s)}</span></span></button>`).join(""); }).join("")
+    + (ns.length ? "" : `<div class="empty">今日のお知らせはありません。</div>`)
+    + `<button class="btn pri" style="width:100%;margin-top:14px" id="n-board">今日の工事黒板を開く</button>`
+    + `<div class="note" style="margin-top:14px">${S.mode === "firebase" ? "監督日報の手配・材料が変わると、ここもすぐ変わります。" : "いまはデモデータです。監督日報のサイトに置くと、本物の工程表とつながります。"}</div>`;
+}
+$("#n-body").addEventListener("click", e => { if(e.target.closest("#n-board")){ closePanels(); kOpen([{ change:"site", value:"" }, { act:"view", v:"today" }], "今日の工事黒板"); return; } const b = e.target.closest("[data-site]"); if(b){ closePanels(); if(S.view !== TODAY) setView(TODAY); select(b.dataset.site); } });
+function renderHouses(){
+  const all = S.sites.map(s => ({ s, st:siteState(s, TODAY) }));
+  const f = S.filter, q = S.q.trim();
+  const list = all.filter(({s,st}) => (f === "all" || (f === "build" && st.status !== "done") || (f === "done" && st.status === "done") || (f === "insp" && st.status === "done" && st.insp && (st.insp.st === "soon" || st.insp.st === "over")) || (f === "se" && s.method === "se"))
+    && (!q || s.name.includes(q) || (s.doneAt || "").startsWith(q)))
+    .sort((a,b) => (a.st.status === "done") - (b.st.status === "done") || (b.s.doneAt || "").localeCompare(a.s.doneAt || ""));
+  $("#h-sub").textContent = `完成 ${all.filter(x => x.st.status === "done").length}棟・工事中 ${all.filter(x => x.st.status !== "done").length}件`;
+  const F = [["all","すべて"],["build","工事中"],["done","完成"],["insp","点検の時期"],["se","SE構法"]];
+  const done = S.sites.filter(s => s.doneAt && s.doneAt <= TODAY), yrs = {};
+  done.forEach(s => { const y = s.doneAt.slice(0, 4); yrs[y] = yrs[y] || { se:0, z:0 }; yrs[y][s.method === "se" ? "se" : "z"]++; });
+  const ys = Object.keys(yrs).sort(), mx = Math.max(1, ...ys.map(y => yrs[y].se + yrs[y].z)), seN = done.filter(s => s.method === "se").length;
+  const stats = ys.length ? `<div class="jt"><div class="jt-h"><div><b>${done.length}</b><span>棟 完成</span></div><div><b>${Math.round(seN / Math.max(1, done.length) * 100)}<small>%</small></b><span>SE構法</span></div><div><b>${ys[0]}</b><span>最初の1棟</span></div></div>
+    <div class="yb">${ys.map(y => `<div><b>${yrs[y].se + yrs[y].z}</b><i style="height:${(yrs[y].se + yrs[y].z) / mx * 70}%"><em style="height:${yrs[y].se / Math.max(1, yrs[y].se + yrs[y].z) * 100}%"></em></i><span>${y.slice(2)}</span></div>`).join("")}</div>
+    <div class="note" style="margin-top:4px">年ごとの完成棟数（濃い色＝SE構法）</div></div>` : "";
+  $("#h-body").innerHTML = stats + `<input class="search" id="hq" placeholder="現場名・完成年でさがす（例：KZ、2019）" value="${esc(S.q)}">
+    <div class="seg">${F.map(([k,l]) => `<button class="${f === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
+    ${list.map(({s,st}) => `<button class="hl" data-site="${esc(s.id)}"><span class="yr">${st.status === "done" ? `<b>${Math.floor(st.age)}</b><span>築年</span>` : `<b style="color:var(--mikan)">${st.pct}</b><span>%</span>`}</span>
+      <span class="tx"><b>${esc(s.name)}</b> <span class="mtag mt-${s.method}">${s.method === "se" ? "SE" : "在来"}</span><span class="sub">${st.status === "done" ? `${fmtYM(s.doneAt)} 完成${st.insp ? `・次は${esc(st.insp.label)}（${fmtYM(st.insp.due)}）` : ""}` : st.status === "planned" ? "着工準備中" : "工事中・" + (st.current.length ? st.current.map(short).join("・") : "次：" + esc(short(st.next || "")))}</span></span>
+      ${st.status === "done" && st.insp && (st.insp.st === "soon" || st.insp.st === "over") ? `<span class="pill p-o">点検</span>` : ""}</button>`).join("") || `<div class="empty">見つかりません。</div>`}
+    <div class="sec"><h3>過去に建てた家を町に足す</h3><div class="field"><input id="ph-n" placeholder="現場名（例：ST邸）"><select id="ph-m"><option value="se">SE構法</option><option value="zairai">在来工法</option></select><input id="ph-d" type="month" value="${TODAY.slice(0,7)}"></div>
+      <button class="btn pri" style="margin-top:8px;width:100%" id="ph-add">町に建てる</button><div class="note">施主の名前・住所は入れず、現場名（記号）と完成年月だけで管理します。</div></div>`;
+  $("#hq").oninput = e => { S.q = e.target.value; const pos = e.target.selectionStart; renderHouses(); const n = $("#hq"); n.focus(); n.setSelectionRange(pos, pos); };
+  $("#ph-add").onclick = addPast;
+}
+$("#h-body").addEventListener("click", e => { const f = e.target.closest("[data-f]"); if(f){ S.filter = f.dataset.f; renderHouses(); return; }
+  const b = e.target.closest("[data-site]"); if(b){ if(innerWidth < 820) closePanels(); if(S.view !== TODAY) setView(TODAY); select(b.dataset.site); } });
+async function addPast(){
+  const n = $("#ph-n").value.trim(), m = $("#ph-m").value, d = ($("#ph-d").value || TODAY.slice(0,7)) + "-01";
+  if(!n){ toast("warn", "現場名を入れてください", ""); return; }
+  if(siteById(uidOf(n))){ toast("warn", "同じ名前の家があります", n); return; }
+  const rec = { name:n, method:m, doneAt:d, addedAt:Date.now() };
+  if(S.mode === "firebase" && S.fb){ try{ await S.fb.set(S.fb.ref(S.fb.db, `kantoku_meta/machi/houses/${uidOf(n)}`), rec); }catch(e){ toast("warn", "保存できませんでした", String(e.message || e)); return; } }
+  else { S.sites.push({ id:uidOf(n), ...rec, done:true, past:true }); const ex = lsGet("machi_past", []); ex.push(rec); lsSet("machi_past", ex); assignLots(); refreshTown(); }
+  toast("home", `${n} を町に建てました`, `${fmtYM(d)} 完成`); renderHouses();
+}
+
+// ----- 監督ボード（管理画面） -----
+function renderBoard(){
+  const act = S.sites.filter(s => { const st = siteState(s, TODAY); return st.status === "building" || st.status === "planned"; });
+  $("#b-sub").textContent = S.mode === "firebase" ? "監督日報の工程表とつながっています" : "デモ：ボタンで工程を進めると、町の家も変わります";
+  $("#b-body").innerHTML = act.map(s => { const st = siteState(s, TODAY), by = st.by || {}, ord = orderFor(s);
+    const list = sortTrades([...new Set([...ord, ...Object.keys(by)])], ord);
+    return `<div class="bd"><div class="bd-h"><div><b>${esc(s.name)}</b> <span class="mtag mt-${s.method}">${METHODS[s.method]}</span></div><span>${st.pct}%・${st.current.length ? "今日：" + st.current.map(short).join("・") : st.status === "planned" ? "着工準備" : "次：" + esc(short(st.next || ""))}</span></div>
+      <div class="tr">${list.map(t => { const ps = by[t] || []; const d = ps.length && ps.every(p => (p.dateTo || p.date) < TODAY), a = ps.some(p => p.date <= TODAY && TODAY <= (p.dateTo || p.date)), un = ps.some(p => p.status === "未連絡");
+        return `<span class="stp ${d ? "d" : a ? "a" : ""}" style="${!ps.length ? "opacity:.45" : un && !d ? "box-shadow:inset 0 0 0 1.5px var(--red);color:var(--red)" : ""}">${d ? "✓ " : ""}${esc(short(t))}${ps.length && !d && !a ? `<small style="font-weight:500">${fmtMD(ps[0].date).replace(/（.）/,"")}</small>` : ""}</span>`; }).join("")}</div>
+      <div class="act">${S.mode === "firebase" ? `<button class="btn pri" data-kg="${esc(s.name)}">工程表で直す</button>` : `<button class="btn pri" data-adv="${esc(s.id)}">工程を1つ進める</button>${st.pct >= 90 ? `<button class="btn o" data-fin="${esc(s.id)}">完成・引き渡し</button>` : ""}`}<button class="btn" data-go="${esc(s.id)}">町で見る</button></div></div>`; }).join("")
+    + (S.mode === "firebase" ? `<div class="note">工程・手配・材料は監督日報で入れてください。保存するとこの町にすぐ反映されます。現場を「完了」にすると、完成した家として町に残ります。</div>`
+      : `<div class="bd"><div class="bd-h"><b>新しい現場を着工（デモ）</b></div><div class="field"><input id="nb-n" placeholder="現場名（例：UV邸）"><select id="nb-m"><option value="se">SE構法</option><option value="zairai">在来工法</option></select></div><button class="btn pri" style="margin-top:8px;width:100%" id="nb-add">町に区画を用意する</button></div>
+        <div class="note">デモの変更はこの画面の中だけです。監督日報のサイトに置くと、本物の工程表・手配・材料・完了がそのまま町に出ます。</div>`);
+  const nb = $("#nb-add"); if(nb) nb.onclick = () => { const n = $("#nb-n").value.trim(); if(!n || siteById(uidOf(n))){ toast("warn", "現場名を入れてください", "同じ名前は使えません"); return; }
+    S.sites.push({ id:uidOf(n), name:n, method:$("#nb-m").value }); const id = uidOf(n);
+    S.plans.push({ id:"p" + Date.now(), site:id, trade:"基礎", company:"森基礎", count:3, date:addDays(TODAY,3), dateTo:addDays(TODAY,15), status:"未連絡", orders:[] });
+    assignLots(); refreshTown(); renderBoard(); toast("home", `${n} の区画を用意しました`, "地縄を張って着工を待っています"); };
+}
+$("#b-body").addEventListener("click", e => {
+  const a = e.target.closest("[data-adv]"), g = e.target.closest("[data-go]"), f = e.target.closest("[data-fin]");
+  if(g){ closePanels(); if(S.view !== TODAY) setView(TODAY); select(g.dataset.go); }
+  const kg = e.target.closest("[data-kg]"); if(kg){ closePanels(); kOpen([{ change:"site", value:"" }, { act:"view", v:"gantt" }, { change:"ganttsite", value:kg.dataset.kg }], `${kg.dataset.kg}　工程表`); }
+  if(a) advance(a.dataset.adv);
+  if(f){ const s = siteById(f.dataset.fin); s.done = true; s.doneAt = TODAY; refreshTown(); renderBoard(); toast("star", `${s.name} 完成おめでとう！`, "町に家が1軒ふえました"); }
+});
+function advance(id){ // デモ：次の工程を「今日」に、今日の工程を「完了」に
+  const s = siteById(id), st = siteState(s, TODAY), ord = orderFor(s);
+  const Y = addDays(TODAY, -1);
+  if(st.current.length){ plansOf(id).forEach(p => { if(p.date <= TODAY && TODAY <= (p.dateTo || p.date)){ if(p.date > Y) p.date = addDays(Y, -1); p.dateTo = Y; } }); }
+  else {
+    const by = st.by || {}; const nx = ord.find(t => !(by[t] && by[t].every(p => (p.dateTo || p.date) < TODAY)));
+    if(!nx){ toast("star", "全部の工程が終わりました", "「完成・引き渡し」を押してください"); renderBoard(); return; }
+    const exist = (by[nx] || []).find(p => (p.dateTo || p.date) >= TODAY);
+    if(exist){ const len = exist.dateTo ? dayDiff(exist.date, exist.dateTo) : 0; exist.date = TODAY; exist.dateTo = len ? addDays(TODAY, len) : ""; exist.status = "確定"; }
+    else S.plans.push({ id:"p" + Date.now(), site:id, trade:nx, company:crew(nx).j, count:2, date:TODAY, dateTo:addDays(TODAY, 2), status:"確定", orders:[] });
+    // 前の工程が未完了なら終わらせる
+    plansOf(id).forEach(p => { const t = normTrade(p.trade); if(ord.indexOf(t) < ord.indexOf(nx) && (p.dateTo || p.date) >= TODAY){ if(p.date >= TODAY) p.date = addDays(Y, -1); p.dateTo = Y; } });
+    toast("crew", `${s.name}　${short(nx)} が始まりました`, `${crew(nx).n}たちが現場に入りました`);
+  }
+  refreshTown(); renderBoard();
+}
+
+// ----- メニュー -----
+function renderMenu(){
+  const H = [["auto","いまの時間"],["day","昼"],["eve","夕方"],["night","夜"]];
+  $("#m-body").innerHTML = `<div class="sec"><h3>空の時間帯</h3><div class="seg">${H.map(([k,l]) => `<button class="${S.hour === k ? "on" : ""}" data-h="${k}">${l}</button>`).join("")}</div></div>
+    <div class="sec"><h3>天気 <span>${WX.days.length ? "松山の予報（Open-Meteo）" : "予報を読み込めませんでした"}</span></h3>
+      ${WX.days.length ? `<div class="wk">${WX.days.map(w => { const k = wKind(w.code, w.pop); return `<div class="${w.pop >= 60 ? "r" : ""}"><span>${fmtMD(w.d).replace(/（(.)）/, " $1")}</span><i class="wi">${WICON[k]}</i><b>${w.pop}%</b><small>${Math.round(w.tmax)}°/${Math.round(w.tmin)}°</small></div>`; }).join("")}</div>` : ""}
+      <div class="seg" style="margin-top:8px">${[["auto","予報どおり"],["sun","晴れで見る"],["rain","雨で見る"]].map(([k,l]) => `<button class="${(S.wx || "auto") === k ? "on" : ""}" data-wx="${k}">${l}</button>`).join("")}</div>
+      <div class="note">降水確率60%以上の日に、外の工程（基礎・足場・屋根・外壁・建て方など）が入っている現場をお知らせに出します。</div></div>
+    <div class="sec"><h3>築年数マップ</h3><div class="seg"><button class="${S.ageMap ? "" : "on"}" data-age="0">ふつう</button><button class="${S.ageMap ? "on" : ""}" data-age="1">築年数で色分け</button></div><div class="note">完成した家の敷地を、新しい家ほど明るい緑、古い家ほど黄土色にします。点検まわりの計画に。</div></div>
+    <div class="sec"><h3>通知</h3><button class="btn pri" id="m-push" style="width:100%">この端末で通知を受け取る</button><div class="note">ひらいた時に「今日の職人・材料の納品・点検」をまとめて通知します。アプリを閉じている間の通知は、監督日報と同じ通知の仕組み（Cloudflare Worker）につなぐと届きます。</div></div>
+    <div class="sec"><h3>職人図鑑 <span>ヘルメットの色＝業種</span></h3><div class="zukan" id="zukan"><div class="empty">描いています…</div></div></div>
+    <div class="sec"><h3>監督日報</h3><div class="seg"><button data-km="board">監督ボード（現場の一覧）</button><button data-km="names">名前を変える</button><button data-km="master">工程ごとの材料・ルール</button>${IN_REPO ? `<button data-km="logout">ログアウト</button>` : ""}</div></div>
+    <div class="sec"><h3>データ</h3><div class="note">${S.mode === "firebase" ? "監督日報（Firebase：hamasaki-nippo）の kantoku_plans と kantoku_meta/sites を読んでいます。点検と過去の家は kantoku_meta/machi に保存します。" : "いまはデモデータ（今日を基準に作った架空の現場）です。監督日報と同じサイト（GitHub の nippo/machi/）に置くと、監督のアカウントでログインして本物のデータで動きます。"}</div>
+    </div>`;
+  $("#m-body").querySelectorAll("[data-h]").forEach(b => b.onclick = () => { S.hour = b.dataset.h; lsSet("machi_hour", S.hour); lastSky = ""; updateSky(); renderMenu(); });
+  $("#m-body").querySelectorAll("[data-wx]").forEach(b => b.onclick = () => { S.wx = b.dataset.wx; applyWeather(); renderMenu(); });
+  $("#m-body").querySelectorAll("[data-age]").forEach(b => b.onclick = () => { S.ageMap = b.dataset.age === "1"; refreshTown(); renderMenu(); });
+  $("#m-push").onclick = enablePush;
+  $("#m-body").querySelectorAll("[data-km]").forEach(b => b.onclick = () => { const k = b.dataset.km; closePanels();
+    if(k === "board") openPanel("board"); else kOpen([{ act:k }], { names:"名前を変える", master:"工程ごとの材料・ルール", logout:"ログアウト" }[k]); });
+  renderZukan();
+}
+let zukanCache = null;
+function renderZukan(){
+  const box = $("#zukan"); if(!box) return;
+  if(!zukanCache){
+    const keys = ["監督","大工","基礎","足場","屋根","サッシ","電気","設備","断熱","内装（クロス）","美装","検査・立会い"];
+    const r2 = new THREE.WebGLRenderer({ antialias:true, alpha:true, preserveDrawingBuffer:true }); r2.setSize(240, 240); r2.outputColorSpace = THREE.SRGBColorSpace;
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 2); dl.position.set(3, 5, 6); sc.add(dl);
+    const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); cam.position.set(1.6, 2.6, 5.6); cam.lookAt(0, 1.45, 0);
+    zukanCache = keys.map(k => { const c = CREW[k]; const ch = k === "監督" ? makeChar("#ffffff", { kantoku:true, suit:"#1f4a73", tool:false, scale:1 }) : makeChar(c.c, { scale:1 });
+      ch.userData.armR.rotation.x = -.6; sc.add(ch); r2.render(sc, cam); const url = r2.domElement.toDataURL(); sc.remove(ch); return { k, c, url }; });
+    r2.dispose(); r2.forceContextLoss && r2.forceContextLoss();
+  }
+  box.innerHTML = zukanCache.map(({c,url}) => `<div class="zk"><img src="${url}" alt="${esc(c.n)}"><b>${esc(c.n)}</b><span>${esc(c.j)}</span>${c.d ? `<div class="note" style="margin-top:2px;text-align:left">${esc(c.d)}</div>` : ""}</div>`).join("");
+}
+async function enablePush(){
+  try{
+    if(!("Notification" in window)) throw new Error("この画面では通知が使えません");
+    const p = await Notification.requestPermission(); if(p !== "granted") throw new Error("通知が許可されませんでした");
+    lsSet("machi_push_day", ""); sendDaily(true);
+    toast("crew", "通知をオンにしました", "ひらいた日に1回まとめて届きます");
+  }catch(e){ toast("warn", "通知をオンにできません", (e && e.message) || "この画面では通知が使えません。監督日報のサイトに置くと使えます"); }
+}
+function sendDaily(force){
+  try{
+    if(!("Notification" in window) || Notification.permission !== "granted") return;
+    if(!force && lsGet("machi_push_day", "") === TODAY) return;
+    const ns = notifications(TODAY), cr = counts(TODAY).cr;
+    const dl = ns.filter(x => x.ic === "truck" && x.g === "today").length, todo = ns.filter(x => x.g === "todo").length, ins = ns.filter(x => x.g === "insp").length;
+    new Notification("濱崎組 まちづくり　今日の町", { body:`職人 ${cr}人・納品 ${dl}件・要対応 ${todo}件・点検 ${ins}件` });
+    lsSet("machi_push_day", TODAY);
+  }catch(e){}
+}
+
+// ================= 監督日報の写真・様子・ミス =================
+function siteReports(name){
+  const out = [];
+  Object.values(S.reports || {}).forEach(days => Object.entries(days || {}).forEach(([d, r]) => {
+    if(!r) return; const vs = toArr(r.visits).length ? toArr(r.visits) : [{ site:r.site, work:r.work, photos:r.photos }];
+    vs.forEach(v => { if(v && v.site === name) out.push({ d, who:r.name || "", work:v.work || "", photos:toArr(v.photos) }); });
+    toArr(r.misses).forEach(m => { if(m && m.site === name) out.push({ d, who:r.name || "", miss:m }); });
+  }));
+  return out.sort((a,b) => b.d.localeCompare(a.d));
+}
+function reportBlock(s){
+  const rs = siteReports(s.name); if(!rs.length) return "";
+  const photos = rs.filter(x => x.photos).flatMap(x => x.photos.map(u => ({ u, d:x.d }))).slice(0, 6);
+  const last = rs.find(x => x.work), misses = rs.filter(x => x.miss);
+  let h = `<div class="sec"><h3>監督日報から <span>${rs.filter(x => !x.miss).length}日分</span></h3>`;
+  if(photos.length) h += `<div class="ph">${photos.map(p => `<a href="${esc(p.u)}" target="_blank" rel="noopener"><img src="${esc(p.u)}" alt="${esc(fmtMD(p.d))}の写真" loading="lazy"><span>${fmtMD(p.d).replace(/（.）/,"")}</span></a>`).join("")}</div>`;
+  if(last) h += `<div class="row"><div class="ic">${IC.cal}</div><div class="tx"><b>${fmtMD(last.d)}の様子</b><span>${esc(last.work.slice(0, 90))}${last.work.length > 90 ? "…" : ""}${last.who ? `（${esc(last.who)}）` : ""}</span></div></div>`;
+  if(misses.length){ const m = misses[0].miss;
+    h += `<div class="row"><div class="ic" style="color:var(--red)">${IC.warn}</div><div class="tx"><b>この現場のミス ${misses.length}件</b><span>最近：${esc((m.text || "").slice(0, 60))}${m.taisaku ? `　→ 対策：${esc(m.taisaku.slice(0, 40))}` : ""}</span></div>${m.sev ? `<span class="pill ${m.sev === "重大" ? "p-r" : m.sev === "中程度" ? "p-o" : "p-g"}">${esc(m.sev)}</span>` : ""}</div>`; }
+  return h + `</div>`;
+}
+
+// ================= 天気（松山・Open-Meteo） =================
+const WX = { days:[], hourNow:null, src:"" };
+const WICON = {
+  sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/></svg>',
+  rain:'<svg viewBox="0 0 24 24"><path d="M7 14h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 5.5 4.3 4.3 0 0 0 7 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/></svg>'
+};
+const wKind = (code, pop) => (code >= 51 || pop >= 60) ? "rain" : code >= 2 ? "cloud" : "sun";
+const wName = k => ({ sun:"晴れ", cloud:"くもり", rain:"雨" }[k]);
+const OUTDOOR = ["基礎","足場","屋根","外壁","プレカット搬入","大工","耐力壁","防蟻"];
+async function loadWeather(){
+  try{
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=33.84&longitude=132.77&daily=weather_code,precipitation_probability_max,temperature_2m_max,temperature_2m_min&hourly=precipitation_probability,weather_code&timezone=Asia%2FTokyo&forecast_days=7");
+    if(!r.ok) throw 0; const j = await r.json();
+    WX.days = j.daily.time.map((d, i) => ({ d, code:j.daily.weather_code[i], pop:j.daily.precipitation_probability_max[i] ?? 0, tmax:j.daily.temperature_2m_max[i], tmin:j.daily.temperature_2m_min[i] }));
+    const hk = TODAY + "T" + pad(new Date().getHours()) + ":00", hi = j.hourly.time.indexOf(hk);
+    WX.hourNow = hi >= 0 ? { pop:j.hourly.precipitation_probability[hi] ?? 0, code:j.hourly.weather_code[hi] } : null; WX.src = "Open-Meteo";
+  }catch(e){ WX.days = []; WX.hourNow = null;
+    if(S.mode === "demo"){ const pops = [10, 70, 40, 0, 20, 80, 10], codes = [1, 61, 3, 0, 2, 63, 1]; // 見本の予報
+      WX.days = pops.map((pp, i) => ({ d:addDays(TODAY, i), code:codes[i], pop:pp, tmax:14 - i % 3, tmin:6 + i % 2 })); WX.hourNow = { pop:10, code:1 }; WX.src = "見本"; } }
+  applyWeather(); updateHUD();
+}
+function wxOn(d){ return WX.days.find(x => x.d === d) || null; }
+function rainingNow(){ const m = S.wx || "auto"; if(m === "rain") return true; if(m === "sun") return false; const h = WX.hourNow; return !!h && wKind(h.code, h.pop) === "rain"; }
+let rainFx = null;
+function applyWeather(){
+  const on = rainingNow();
+  if(on && !rainFx){
+    const n = 2600, pos = new Float32Array(n * 6), seeds = [];
+    for(let i = 0; i < n; i++) seeds.push([(Math.random() - .5) * 700, Math.random() * 160, (Math.random() - .5) * 700]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    rainFx = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color:0xc9d8e6, transparent:true, opacity:.55 })); rainFx.frustumCulled = false; scene.add(rainFx);
+    rainFx.userData = { seeds, f:(t) => { const c = controls.target; seeds.forEach(([x,y,z], i) => { const yy = (y - t * 70) % 160, h = yy < 0 ? yy + 160 : yy; pos.set([c.x + x, h, c.z + z, c.x + x - .3, h + 2.2, c.z + z], i * 6); }); geo.attributes.position.needsUpdate = true; } };
+  }else if(!on && rainFx){ scene.remove(rainFx); rainFx = null; }
+  S.raining = on; lastSky = ""; updateSky();
+}
+function weatherAlerts(d){
+  const out = [], tm = addDays(d, 1);
+  for(const day of [d, tm]){ const w = wxOn(day); if(!w || w.pop < 60) continue;
+    const ps = S.plans.filter(p => p.status !== "中止" && siteById(p.site) && p.date <= day && day <= (p.dateTo || p.date) && OUTDOOR.includes(normTrade(p.trade)));
+    const bySite = {}; ps.forEach(p => (bySite[p.site] = bySite[p.site] || []).push(short(normTrade(p.trade))));
+    Object.entries(bySite).forEach(([sid, ts]) => out.push({ g:day === d ? "todo" : "tomorrow", ic:"rain", site:sid, t:`${siteById(sid).name}　${day === d ? "今日" : "明日"}は雨（${w.pop}%）`, s:`${[...new Set(ts)].join("・")}の段取りを確認（養生・打設・延期の判断）` }));
+  }
+  return out;
+}
+
+// ================= 監督日報（町の上に開く） =================
+const IN_REPO = location.hostname.endsWith("github.io") || /[?&]fb=1/.test(location.search);
+const KTITLE = { today:"今日の工事黒板", cal:"カレンダー", upcoming:"今後の段取り", gantt:"工程表", reports:"監督日報の一覧" };
+let kframe = null, kready = null;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function ensureFrame(){
+  if(kready) return kready;
+  kframe = document.createElement("iframe"); kframe.src = "../kantoku/"; kframe.title = "監督日報"; $("#kbody").appendChild(kframe);
+  kready = new Promise(res => { const t0 = Date.now(); const chk = () => { try{ const d = kframe.contentDocument; if(d && d.querySelector(".hm-nav, #l-btn, [data-act=pick], [data-act=addname]")) return res(true); }catch(e){} if(Date.now() - t0 > 20000) return res(false); setTimeout(chk, 200); }; chk(); });
+  return kready;
+}
+function setNav(k){ document.querySelectorAll("#knav [data-k]").forEach(b => b.classList.toggle("on", b.dataset.k === k)); }
+async function kOpen(steps, title, navKey){
+  document.body.classList.add("kopen"); $("#ktitle").textContent = title || "監督日報"; setNav(navKey || "");
+  $("#sheet").classList.remove("show");
+  if(!IN_REPO){
+    $("#kbody").innerHTML = `<div class="kdemo"><h3>${esc(title || "監督日報")}</h3>ここに、いまの<b>監督日報</b>の画面がそのまま開きます。<div class="bd2">手配・材料・日報の入力は、今までの監督日報と同じです。保存すると、町の家・職人・トラックにすぐ反映されます。<br><br>このデモ（Claudeの画面）では監督日報を読み込めません。GitHub の <b>nippo/machi/</b> に置くと動きます。</div></div>`;
+    return;
+  }
+  const ok = await ensureFrame(); if(!ok) return;
+  const d = kframe.contentDocument;
+  if(!d.getElementById("machi-embed")){ const st = d.createElement("style"); st.id = "machi-embed"; st.textContent = ".hm-nav{display:none!important}body{padding-bottom:24px!important}.toast{bottom:20px!important}"; d.head.appendChild(st); }
+  if(!d.querySelector(".hm-nav")) return; // ログイン・名前選びの画面ならそのまま見せる
+  for(const st of steps){
+    if(st.change){ const sel = d.createElement("select"); sel.dataset.act = st.change; const o = d.createElement("option"); o.value = st.value; o.textContent = st.value; sel.appendChild(o); sel.value = st.value; sel.style.display = "none"; d.body.appendChild(sel); sel.dispatchEvent(new Event("change", { bubbles:true })); sel.remove(); }
+    else { const b = d.createElement("button"); Object.entries(st).forEach(([k,v]) => b.dataset[k] = v); b.style.display = "none"; d.body.appendChild(b); b.click(); b.remove(); }
+    await sleep(80);
+  }
+  try{ kframe.contentWindow.scrollTo(0, 0); }catch(e){}
+}
+function kClose(){ document.body.classList.remove("kopen"); setNav("town"); }
+// 監督日報の中の画面に合わせて、下のボタンの色と「今後」の数字をそろえる
+setInterval(() => { if(!kframe) return; try{ const d = kframe.contentDocument, nav = d.querySelector(".hm-nav"); if(!nav) return;
+  nav.querySelectorAll("[data-v]").forEach(b => { const ours = $(`#knav [data-k="${b.dataset.v}"]`); if(!ours) return;
+    const dot = b.querySelector(".hm-dot"); let od = ours.querySelector(".dot"); if(dot){ if(!od){ od = document.createElement("span"); od.className = "dot"; ours.appendChild(od); } od.textContent = dot.textContent; } else if(od) od.remove();
+    if(document.body.classList.contains("kopen")) ours.classList.toggle("on", b.classList.contains("on")); });
+}catch(e){} }, 800);
+$("#kback").onclick = kClose;
+$("#knav").addEventListener("click", e => { const b = e.target.closest("[data-k]"); if(!b) return; const k = b.dataset.k;
+  if(k === "town"){ kClose(); return; }
+  kOpen([{ change:"site", value:"" }, { act:"view", v:k }], KTITLE[k], k); });
+$("#timebtn").onclick = () => { const tb = $("#timebar"); tb.hidden = !tb.hidden; $("#timebtn").classList.toggle("on", !tb.hidden); if(tb.hidden && S.view !== TODAY){ stopPlay(); setView(TODAY); } };
+
+// ================= トースト =================
+function toast(ic, t, s){
+  const el = document.createElement("div"); el.className = "toast";
+  el.innerHTML = `<span class="ic" style="background:${NCOL[ic] || "#1f4a73"}">${IC[ic] || IC.home}</span><span><b>${esc(t)}</b><span>${esc(s)}</span></span>`;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 350); }, 3600);
+}
+function introToasts(){
+  const ns = notifications(TODAY);
+  const pick = [ns.find(x => x.ic === "star"), ns.find(x => x.ic === "truck" && x.g === "today"), ns.find(x => x.g === "insp"), ns.find(x => x.g === "todo")].filter(Boolean).slice(0, 3);
+  pick.forEach((x, i) => setTimeout(() => toast(x.ic, x.t, x.s), 900 + i * 1300));
+}
+
+// ================= タイムマシン =================
+const slider = $("#slider");
+function setView(d){ S.view = d; slider.value = String(-dayDiff(d, TODAY)); refreshTown(); }
+function sliderRange(){ const first = S.sites.map(s => s.doneAt).filter(Boolean).sort()[0] || addDays(TODAY, -400);
+  slider.min = String(-dayDiff(addDays(first, -160), TODAY)); slider.max = "60"; }
+let slideT = 0;
+slider.addEventListener("input", () => { stopPlay(); const d = addDays(TODAY, Number(slider.value)); S.view = d; cancelAnimationFrame(slideT); slideT = requestAnimationFrame(() => refreshTown()); });
+$("#today").onclick = () => { stopPlay(); setView(TODAY); };
+let playT = null;
+function stopPlay(){ if(playT){ clearInterval(playT); playT = null; $("#play").innerHTML = `<svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z"/></svg><span>歴史を再生</span>`; } }
+$("#play").onclick = () => {
+  if(playT){ stopPlay(); return; }
+  deselect(); flyTo(0, 0, 520);
+  const v0 = Number(slider.min), end = 0, t0 = performance.now(), dur = 16000;
+  $("#play").innerHTML = `<svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg><span>止める</span>`;
+  playT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / dur), v = Math.round(v0 + (end - v0) * k); S.view = addDays(TODAY, v); slider.value = String(v); refreshTown(); if(k >= 1){ stopPlay(); toast("star", "今日の町に着きました", `${counts(TODAY).dn}棟の家が建っています`); } }, 60);
+};
+
+// ================= Firebase（監督日報と同じデータ） =================
+const FB_CONFIG = { apiKey:"AIzaSyCVkSQ6WUfkWI_m3CiK8PHlLV4z_U0MnA4", authDomain:"hamasaki-nippo.firebaseapp.com", databaseURL:"https://hamasaki-nippo-default-rtdb.asia-southeast1.firebasedatabase.app", projectId:"hamasaki-nippo", storageBucket:"hamasaki-nippo.firebasestorage.app", messagingSenderId:"870438510963", appId:"1:870438510963:web:fe09b4ec1fe1c3ff196506" };
+async function tryFirebase(){
+  const want = location.hostname.endsWith("github.io") || /[?&]fb=1/.test(location.search);
+  if(!want) return false;
+  try{
+    const [app, dbm, au] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js"),
+      import("https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js")]);
+    const fa = app.initializeApp(FB_CONFIG), db = dbm.getDatabase(fa), auth = au.getAuth(fa);
+    S.fb = { db, auth, ref:dbm.ref, set:dbm.set, signOut:au.signOut };
+    return await new Promise(res => {
+      let started = false;
+      au.onAuthStateChanged(auth, u => {
+        if(!u){ $("#login").classList.add("show"); $("#loading").classList.add("hide"); res(true); return; }
+        $("#login").classList.remove("show");
+        if(started) return; started = true;
+        S.mode = "firebase"; $("#mode").textContent = "連動中";
+        const raw = { plans:{}, sites:{}, houses:{}, insp:{}, loc:{} };
+        dbm.onValue(dbm.ref(db, "kantoku_reports"), snap => { S.reports = snap.exists() ? snap.val() : {}; if(S.sel) renderSheet(); }, () => {});
+        const apply = () => {
+          const plans = Object.entries(raw.plans).map(([id,p]) => ({ id, ...p, orders:toArr(p.orders) })).filter(p => p.site && p.date);
+          const names = new Map();
+          Object.values(raw.sites).forEach(x => x && x.name && names.set(x.name, { id:uidOf(x.name), name:x.name, method:x.method || "zairai", done:!!x.done, doneAt:x.doneAt || "" }));
+          plans.forEach(p => { if(!names.has(p.site)) names.set(p.site, { id:uidOf(p.site), name:p.site, method:p.method || "zairai" }); });
+          Object.values(raw.houses).forEach(h => h && h.name && !names.has(h.name) && names.set(h.name, { id:uidOf(h.name), name:h.name, method:h.method || "zairai", done:true, doneAt:h.doneAt, past:true }));
+          S.sites = [...names.values()];
+          S.sites.forEach(s => { if(s.done && !s.doneAt) s.doneAt = TODAY; });
+          S.plans = plans.map(p => ({ ...p, site:uidOf(p.site) }));
+          S.inspDone = raw.insp || {};
+          assignLots(); sliderRange(); refreshTown();
+          if(S.sel && !siteById(S.sel)) deselect();
+        };
+        let n = 0; const first = () => { if(++n === 5){ apply(); boot2(); res(true); } else if(n > 5) apply(); };
+        const on = (path, k) => dbm.onValue(dbm.ref(db, path), snap => { raw[k] = snap.exists() ? snap.val() : {}; first(); }, err => { raw[k] = {}; first(); });
+        on("kantoku_plans", "plans"); on("kantoku_meta/sites", "sites"); on("kantoku_meta/machi/houses", "houses"); on("kantoku_meta/machi/inspect", "insp"); on("kantoku_meta/machi/loc", "loc");
+        dbm.onValue(dbm.ref(db, "kantoku_meta/tplOrder"), snap => { S.tplOrder = snap.exists() ? snap.val() : {}; });
+      });
+      $("#lform").onsubmit = async e => { e.preventDefault(); $("#lerr").textContent = "";
+        try{ await au.signInWithEmailAndPassword(auth, $("#lmail").value.trim(), $("#lpass").value); }
+        catch(err){ $("#lerr").textContent = "メールまたはパスワードが違います"; } };
+      $("#ldemo").onclick = () => { $("#login").classList.remove("show"); startDemo(); };
+    });
+  }catch(e){ return false; }
+}
+function startDemo(){
+  const d = demoData(); S.mode = "demo"; S.sites = d.sites; S.plans = d.plans;
+  S.reports = { demo:{ [addDays(TODAY,-1)]:{ name:"濱崎", visits:[{ site:"MT邸", work:"プレカット搬入。番付と金物の数量を納品書と照合、問題なし。置き場はブルーシートで養生。明日の建て方に向けてクレーン位置を確認。" },{ site:"KZ邸", work:"クロス下地のパテ処理を確認。ビス頭の処理漏れ2か所を指摘、その場で直してもらった。" }],
+      misses:[{ site:"KZ邸", text:"クロスの品番違いが1部屋分届いた", taisaku:"納品時に品番と部屋割りを照合する", sev:"中程度" }] },
+    [addDays(TODAY,-5)]:{ name:"濱崎", visits:[{ site:"SN邸", work:"配筋検査の予約完了。鉄筋の搬入を確認。" }] } } };
+  lsGet("machi_past", []).forEach(h => { if(!S.sites.some(s => s.name === h.name)) S.sites.push({ id:uidOf(h.name), ...h, done:true, past:true }); });
+  S.inspDone = lsGet("machi_insp", {}); S.loc = lsGet("machi_loc", {});
+  assignLots(); sliderRange(); refreshTown(); boot2();
+}
+let booted = false;
+function boot2(){
+  if(booted) return; booted = true;
+  $("#loading").classList.add("hide");
+  // 工事中の現場がまとまって見える位置から始める
+  const act = S.sites.filter(s => siteState(s, TODAY).status === "building" && lotOf[s.id]).map(s => lotOf[s.id]);
+  controls.target.set(0, 0, 10); camera.position.set(110, 170, 260);
+  loadWeather();
+  introToasts(); sendDaily(false);
+  if(IN_REPO) setTimeout(ensureFrame, 2500);
+  if(location.hash === "#board") openPanel("board");
+}
+
+// ================= ループ =================
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < 600 ? 48 : 38; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+const clock = new THREE.Clock();
+function loop(){
+  if(document.body.classList.contains("kopen")){ requestAnimationFrame(loop); return; }
+  const t = clock.getElapsedTime();
+  if(fly){ const k = Math.min(1, (performance.now() - fly.t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+    controls.target.lerpVectors(fly.from, fly.to, e); camera.position.lerpVectors(fly.cFrom, fly.cTo, e); if(k >= 1) fly = null; }
+  controls.update();
+  for(const a of anims) (typeof a === "function" ? a : a.f)(t);
+  for(const id in siteGroups) siteGroups[id].g.children.forEach(ch => { const u = ch.userData; if(u.kind === "work"){ u.armR.rotation.x = -1.2 + Math.sin(t * 7 + u.phase) * .9; ch.position.y += Math.sin(t * 7 + u.phase) * .004; } });
+  const dist = camera.position.distanceTo(controls.target);
+  if(kantoku){ const u = kantoku.userData, T = Math.max(40, u.len / 120), s = (t % (T * 2)) / T, k = s < 1 ? s : 2 - s;
+    const p = u.path.getPointAt(Math.min(.999, Math.max(.001, k))), p2 = u.path.getPointAt(Math.min(.999, Math.max(.001, k + (s < 1 ? .002 : -.002))));
+    kantoku.position.set(p.x, .3, p.z); kantoku.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z); kantoku.scale.setScalar(Math.max(1, dist / 260)); }
+  const sh = Math.min(900, Math.max(70, dist * .7));
+  if(Math.abs(sun.shadow.camera.right - sh) > sh * .15){ Object.assign(sun.shadow.camera, { left:-sh, right:sh, top:sh, bottom:-sh, far:sh * 6 + 600 }); sun.shadow.camera.updateProjectionMatrix(); }
+  scene.fog.near = 500 + dist; scene.fog.far = 2600 + dist * 1.5;
+  if(rainFx) rainFx.userData.f(t);
+  if(selRing){ selRing.material.opacity = .55 + Math.sin(t * 4) * .35; }
+  if(Math.floor(t * 2) !== loop._s){ loop._s = Math.floor(t * 2); updateSky(); }
+  // 影のカメラを見ている場所に合わせる
+  sun.target.position.copy(controls.target); sun.position.copy(controls.target).add(sunOff.clone().multiplyScalar(Math.max(1, sh / 150)));
+  renderer.render(scene, camera);
+  placeLabels();
+  requestAnimationFrame(loop);
+}
+updateSky();
+requestAnimationFrame(loop);
+window.__machi = { M, scene, S, setView, select, openPanel, deselect, flyTo, refreshTown, camera, controls };
+(async () => { const ok = await tryFirebase(); if(!ok) startDemo(); })();
+}
+</script>
+</body>
+</html>
