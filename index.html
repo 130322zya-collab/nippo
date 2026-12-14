@@ -294,7 +294,7 @@ let editKey=null;
 let fWeather="晴れ",fSite="",fNinku="",fMembers="",fWork="",fMisses=[],fLearn="",fNext="",fLearnPhotos=[],fMethod="zairai";
 // 片付け写真（3か所）と週目標の進み具合。cleanScoreは監督が付けた点数（大工側では消さずに残す）
 let fClean={},fGoalSite="",fGoalProg={},fCleanScore=null,weekGoals={};
-const CLEAN_SPOTS=[["zaiko","材料置き場"],["yuka","作業場所の床"],["gomi","ゴミ・端材"]];
+const CLEAN_SPOTS=[["sagyo","作業スペース"],["genkan","玄関の中"],["zaiko","材料置き場"]];
 const GOAL_STEPS=[0,30,50,80,100];
 const siteKeyOf=n=>String(n||"").trim().replace(/[.#$/\[\]]/g,"_");
 // その日が入っている週の月曜日（週目標のキー）

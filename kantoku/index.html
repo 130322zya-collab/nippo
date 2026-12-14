@@ -1058,7 +1058,7 @@ function siteFilter(){
 
 // ===== 片付け採点・週目標 =====
 const G_REASONS = ["材料・プレカット遅れ","前工程（他業者）待ち","雨・天候","人手不足","手直し・やり直し","段取り不足","その他"];
-const G_SPOTS = [["zaiko","材料置き場"],["yuka","作業場所の床"],["gomi","ゴミ・端材"]];
+const G_SPOTS = [["sagyo","作業スペース"],["genkan","玄関の中"],["zaiko","材料置き場"]];
 const G_SCALE = "5 指摘なし＋工夫あり／4 ほぼ指摘なし／3 軽い不備・合格／2 片付け不足／1 危険・やり直し";
 const weekOf = d => { const t = pd(d); return addDays(d, -((t.getDay()+6)%7)); };
 const RULE_MSG = "Firebaseのルールで読み書きが許可されていない可能性があります。ルールに week_goals を追加してください。";
