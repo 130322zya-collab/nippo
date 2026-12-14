@@ -281,6 +281,27 @@ input:focus,textarea:focus,select:focus{border-color:var(--ai);box-shadow:0 0 0 
 .tk .tel{flex:none;min-height:46px;padding:0 13px;border:1.5px solid var(--ai);color:var(--ai);font-weight:700;font-size:14px;display:flex;align-items:center;border-radius:3px;background:#fff;text-decoration:none}
 .tk-empty{padding:16px 4px;color:var(--sub);font-size:15px}
 .today-date{font-size:14px;color:var(--sub);margin:16px 2px 8px}
+/* 片付け採点・週目標（機能ごとに枠を分ける：緑＝片付け、藍＝週目標） */
+.gz{border:2px solid var(--gz);border-radius:12px;padding:0 12px 14px;margin:16px 0;background:#fff}
+.gz>h3{display:inline-block;margin:0 0 12px;background:var(--gz);color:#fff;font-size:14px;font-weight:700;padding:5px 14px;border-radius:0 0 9px 9px}
+.gz.clean{--gz:#2a6f46}.gz.goal{--gz:var(--navy)}
+.gnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.gnav b{font-size:15px}
+.grep{border-top:1px solid var(--line);padding:10px 0}
+.grep:first-of-type{border-top:none}
+.gph{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.gph a,.gph span{position:relative;display:block;aspect-ratio:4/3;border-radius:6px;overflow:hidden;background:#f1f2ee;font-size:11px;color:#7a838b;text-align:center}
+.gph img{width:100%;height:100%;object-fit:cover;display:block}
+.gph i{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);color:#fff;font-style:normal;font-size:11px;padding:2px}
+.gbtns{display:flex;flex-wrap:wrap;gap:6px}
+.gbtns button{min-width:44px;min-height:42px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:14px;font-weight:700}
+.gbtns button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.gbtns.ok button.on{background:#2a6f46;border-color:#2a6f46}
+.gbtns.ng button.on{background:var(--amber);border-color:var(--amber)}
+.gitem{border-top:1px solid var(--line);padding:10px 0}
+.gitem .t{font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.gprog{font-size:13px;color:#56606a;margin:4px 0 8px}
+.gerr{font-size:13px;color:var(--amber);line-height:1.6}
 </style>
 </head>
 <body>
@@ -314,7 +335,7 @@ const db = getDatabase(fbApp);
 const auth = getAuth(fbApp);
 
 // 画面に出す版（更新が反映されたかの確認用）
-const APP_VER = "11/17 工程をClaudeと直す";
+const APP_VER = "12/14 片付け採点・週目標";
 // ===== 定数 =====
 const WX = ["晴れ","曇り","雨","雪","強風"];
 const MISS_CATS = ["現場管理","安全","工程","資材","職人とのやり取り","その他"];
@@ -430,7 +451,9 @@ const S = {
   onlyPending: false,                 // 今後の段取り：未連絡だけ表示
   report: null,                       // 編集中の日報
   reportDirty: false,
-  unsubReports: null
+  unsubReports: null,
+  gWeek: "", gDate: "", gSite: lsGet("kantoku_g_site", ""), // 片付け採点・週目標
+  gReports: null, gGoals: null, gRepErr: "", gGoalErr: "", gLoading: false
 };
 
 // ===== ログイン =====
@@ -527,6 +550,7 @@ function startData(){
   }, err => showDbError(err));
   watchMyReports();
   if(location.hash === "#reports" && S.me) S.view = "reports";
+  if(location.hash === "#genba" && S.me) S.view = "genba";
   render();
 }
 function showDbError(err){
@@ -567,6 +591,7 @@ function header(){
   </div>
   ${S.menu ? `<div class="hm-menu">
     <button data-act="names">名前を変える${S.me ? "（" + esc(S.me) + "）" : ""}</button>
+    <button data-act="view" data-v="genba">片付け採点・週目標</button>
     <button data-act="master">工程ごとの材料・ルール</button>
     <button data-act="view" data-v="year">年間カレンダー</button>
     <a href="../">大工日報</a><a href="../kanri/">日報管理</a>
@@ -636,6 +661,7 @@ function viewToday(){
   ${dlv.length ? `<div class="hm-h"><span>今日の納品</span></div><div class="hm-sheet" style="padding:0 4px">${dlv.map(x => ordRow(x)).join("")}</div>` : ""}
   <div style="margin-top:20px">
     <button class="hm-key" data-act="todayrep">${rep ? "今日の日報を見る・直す" : "今日の日報を書く"}<small>${rep ? "書いてあります" : "まだ書いていません"}</small></button>
+    <button class="hm-key2" data-act="view" data-v="genba" style="margin-top:12px">片付け採点・週目標<small>${new Date().getDay() === 1 ? "月曜：今週の目標を決める" : new Date().getDay() === 5 ? "金曜：結果を付ける" : "写真を採点する"}</small></button>
     ${!window.HMPush ? "" : HMPush.state() !== "on" ? `<button class="hm-key2" data-act="pushsetup" style="margin-top:12px">書き忘れの通知を受け取る<small>平日 17:15・19:00</small></button>`
       : rep ? "" : `<button class="hm-key2" data-act="dayoff" style="margin-top:12px">${HMPush.isOff() ? "今日の通知を元に戻す" : "今日は休み（通知を止める）"}<small>${HMPush.isOff() ? "止めています" : "17:15・19:00"}</small></button>`}
   </div>
@@ -1030,6 +1056,115 @@ function siteFilter(){
   </select></div>`;
 }
 
+// ===== 片付け採点・週目標 =====
+const G_REASONS = ["材料・プレカット遅れ","前工程（他業者）待ち","雨・天候","人手不足","手直し・やり直し","段取り不足","その他"];
+const G_SPOTS = [["zaiko","材料置き場"],["yuka","作業場所の床"],["gomi","ゴミ・端材"]];
+const G_SCALE = "5 指摘なし＋工夫あり／4 ほぼ指摘なし／3 軽い不備・合格／2 片付け不足／1 危険・やり直し";
+const weekOf = d => { const t = pd(d); return addDays(d, -((t.getDay()+6)%7)); };
+const RULE_MSG = "Firebaseのルールで読み書きが許可されていない可能性があります。ルールに week_goals を追加してください。";
+async function loadGenba(){
+  if(S.gLoading) return; S.gLoading = true;
+  if(!S.gDate) S.gDate = today();
+  if(!S.gWeek) S.gWeek = weekOf(today());
+  try{ const sn = await get(ref(db, "reports")); S.gReports = sn.exists() ? sn.val() : {}; S.gRepErr = ""; }
+  catch(e){ S.gReports = {}; S.gRepErr = "大工日報を読み込めませんでした。" + (String(e.message).includes("ermission") ? "このアカウントで大工日報（reports）を読む許可がありません。" : "電波を確認してください。"); }
+  try{ const sn = await get(ref(db, `week_goals/${S.gWeek}`)); S.gGoals = sn.exists() ? sn.val() : {}; S.gGoalErr = ""; }
+  catch(e){ S.gGoals = {}; S.gGoalErr = "週目標を読み込めませんでした。" + (String(e.message).includes("ermission") ? RULE_MSG : "電波を確認してください。"); }
+  S.gLoading = false;
+  if(S.view === "genba") render();
+}
+function gReportsOn(d){
+  const out = [];
+  Object.entries(S.gReports || {}).forEach(([u, days]) => { const r = days && days[d]; if(r) out.push({ u, r }); });
+  const k = S.gSite ? uidOf(S.gSite.trim()) : "";
+  return out.filter(x => !S.gSite || (x.r.site||"").trim() === S.gSite.trim() || x.r.goalSite === k).sort((a,b) => (a.r.name||a.u).localeCompare(b.r.name||b.u));
+}
+function viewGenba(){
+  if(S.gReports === null || S.gGoals === null){ loadGenba(); return `<div class="card" style="margin-top:14px">読み込み中…</div>`; }
+  const reps = gReportsOn(S.gDate);
+  const repHtml = reps.length ? reps.map(({u, r}) => {
+    const c = r.clean || {}, sc = r.cleanScore && r.cleanScore.s;
+    const n = G_SPOTS.filter(([k]) => c[k]).length;
+    return `<div class="grep"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(r.name||u)}</b><span class="small">${esc(r.site||"現場なし")}</span></div>
+      ${n ? `<div class="gph">${G_SPOTS.map(([k,l]) => c[k] ? `<a href="${esc(c[k])}" target="_blank" rel="noopener"><img src="${esc(c[k])}" alt="" loading="lazy"><i>${l}</i></a>` : `<span style="display:flex;align-items:center;justify-content:center">${l}<br>なし</span>`).join("")}</div>
+      <div class="gbtns">${[1,2,3,4,5].map(v => `<button class="${sc===v?"on":""}" data-g="score" data-u="${esc(u)}" data-s="${v}">${v}</button>`).join("")}</div>`
+      : `<div class="small" style="margin-top:4px">片付け写真がありません</div>`}
+    </div>`;
+  }).join("") : `<div class="small">この日の大工日報はまだありません${S.gSite ? "（この現場）" : ""}。</div>`;
+
+  const key = S.gSite ? uidOf(S.gSite.trim()) : "";
+  const g = key && S.gGoals[key];
+  const items = g && g.items ? Object.entries(g.items).sort((a,b) => (a[1].at||0) - (b[1].at||0)) : [];
+  // 大工さんの進み具合：この週の日報で、この現場の目標を選んだ人の一番新しい値
+  const prog = {};
+  Object.entries(S.gReports || {}).forEach(([u, days]) => Object.entries(days || {}).forEach(([d, r]) => {
+    if(!r || r.goalSite !== key || d < S.gWeek || d > addDays(S.gWeek, 6)) return;
+    Object.entries(r.goalProg || {}).forEach(([id, v]) => { const p = (prog[id] = prog[id] || {}); const nm = r.name || u; if(!p[nm] || p[nm].d < d) p[nm] = { d, v }; });
+  }));
+  const goalHtml = !S.gSite ? `<div class="small">上で現場を選ぶと、目標を登録できます。</div>` : `
+    ${items.length ? items.map(([id, it]) => {
+      const pp = Object.entries(prog[id] || {}).map(([nm, x]) => `${esc(nm)} ${x.v===100?"完了":x.v+"%"}`).join("　");
+      return `<div class="gitem"><div class="t"><span>${esc(it.t)}</span><button class="btn btn-ghost" style="padding:2px 10px;min-height:32px" data-g="gdel" data-id="${esc(id)}">削除</button></div>
+        <div class="gprog">大工さんの入力：${pp || "まだなし"}</div>
+        <div class="gbtns ${it.res==="ok"?"ok":it.res==="ng"?"ng":""}"><button class="${it.res==="ok"?"on":""}" data-g="res" data-id="${esc(id)}" data-v="ok">達成</button><button class="${it.res==="ng"?"on":""}" data-g="res" data-id="${esc(id)}" data-v="ng">未達</button></div>
+        ${it.res === "ng" ? `<div class="small" style="margin:8px 0 4px">遅れた理由</div><div class="gbtns ng">${G_REASONS.map(w => `<button class="${it.why===w?"on":""}" data-g="why" data-id="${esc(id)}" data-v="${esc(w)}">${esc(w)}</button>`).join("")}</div>` : ""}
+      </div>`;
+    }).join("") : `<div class="small">今週の目標はまだありません。大工さんと話して1〜3個決めます。</div>`}
+    <div style="display:flex;gap:6px;margin-top:12px"><input id="g-new" placeholder="例：2階 床合板 全部張り終わる"><button class="btn btn-light" data-g="gadd" style="white-space:nowrap">追加</button></div>`;
+
+  return `
+  <div class="hm-h"><span>片付け採点・週目標</span><button data-g="reload">更新</button></div>
+  <div class="field"><select data-g="site"><option value="">すべての現場</option>${siteOptions(S.gSite)}</select></div>
+  <div class="gz clean"><h3>片付け</h3>
+    <div class="gnav"><button class="mbtn" data-g="day" data-n="-1">‹</button><b>${fmtDay(S.gDate)}</b><button class="mbtn" data-g="day" data-n="1">›</button></div>
+    ${S.gRepErr ? `<div class="gerr">${esc(S.gRepErr)}</div>` : repHtml}
+    <div class="small" style="margin-top:10px;line-height:1.6">${G_SCALE}</div>
+  </div>
+  <div class="gz goal"><h3>週目標</h3>
+    <div class="gnav"><button class="mbtn" data-g="week" data-n="-7">‹</button><b>${fmtDay(S.gWeek).replace(/（.）/,"")}〜の週</b><button class="mbtn" data-g="week" data-n="7">›</button></div>
+    ${S.gGoalErr ? `<div class="gerr">${esc(S.gGoalErr)}</div>` : goalHtml}
+  </div>`;
+}
+async function gSaveItem(id, patch){
+  const key = uidOf(S.gSite.trim());
+  const g = (S.gGoals[key] = S.gGoals[key] || { site: S.gSite.trim(), items: {} });
+  g.items = g.items || {};
+  if(patch === null) delete g.items[id]; else g.items[id] = { ...(g.items[id] || {}), ...patch };
+  render();
+  try{
+    await set(ref(db, `week_goals/${S.gWeek}/${key}/site`), S.gSite.trim());
+    await set(ref(db, `week_goals/${S.gWeek}/${key}/items/${id}`), patch === null ? null : g.items[id]);
+  }catch(e){ toast("保存できませんでした"); S.gGoalErr = "週目標を保存できませんでした。" + (String(e.message).includes("ermission") ? RULE_MSG : "電波を確認してください。"); render(); }
+}
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-g]");
+  if(!el || el.tagName === "SELECT" || S.view !== "genba") return;
+  const g = el.dataset.g;
+  if(g === "reload"){ S.gReports = null; S.gGoals = null; render(); }
+  else if(g === "day"){ S.gDate = addDays(S.gDate, Number(el.dataset.n)); render(); }
+  else if(g === "week"){ S.gWeek = addDays(S.gWeek, Number(el.dataset.n)); S.gGoals = null; render(); }
+  else if(g === "score"){
+    const u = el.dataset.u, s = Number(el.dataset.s), r = S.gReports[u] && S.gReports[u][S.gDate];
+    if(!r) return;
+    const val = { s, by: S.me || "", at: Date.now() };
+    r.cleanScore = val; render();
+    try{ await set(ref(db, `reports/${u}/${S.gDate}/cleanScore`), val); toast(`${s}点で記録しました`); }
+    catch(err){ toast("採点を保存できませんでした"); S.gRepErr = "採点を保存できませんでした。" + (String(err.message).includes("ermission") ? "このアカウントで大工日報（reports）に書く許可がありません。" : "電波を確認してください。"); render(); }
+  }
+  else if(g === "gadd"){
+    const v = ($("#g-new")?.value || "").trim(); if(!v) return;
+    const key = uidOf(S.gSite.trim()), n = Object.keys((S.gGoals[key] && S.gGoals[key].items) || {}).length;
+    if(n >= 3 && !confirm("目標は1〜3個がおすすめです。それでも追加しますか？")) return;
+    await gSaveItem(Date.now().toString(36), { t: v, res: "", why: "", at: Date.now(), by: S.me || "" });
+  }
+  else if(g === "gdel"){ if(confirm("この目標を削除しますか？")) await gSaveItem(el.dataset.id, null); }
+  else if(g === "res"){ const key = uidOf(S.gSite.trim()), it = S.gGoals[key].items[el.dataset.id]; const v = it.res === el.dataset.v ? "" : el.dataset.v; await gSaveItem(el.dataset.id, { res: v, why: v === "ng" ? (it.why || "") : "" }); }
+  else if(g === "why"){ await gSaveItem(el.dataset.id, { why: el.dataset.v }); }
+});
+document.addEventListener("change", e => {
+  if(e.target.dataset.g === "site" && S.view === "genba"){ S.gSite = e.target.value; lsSet("kantoku_g_site", S.gSite); render(); }
+});
+
 // ===== 画面切り替え =====
 function render(){
   if(!S.me && S.view !== "names") S.view = "names";
@@ -1044,6 +1179,7 @@ function render(){
   else if(v === "master") body = viewMaster();
   else if(v === "reports") body = viewReports();
   else if(v === "gantt") body = viewGantt();
+  else if(v === "genba") body = viewGenba();
   else if(v === "report") return renderReport();
   $("#app").innerHTML = `<div class="wrap">${header()}${v==="names"?"":tabs()}${body}</div>${v==="names"?"":bottomNav()}`;
   if(v === "gantt") scrollGanttToToday();
@@ -2015,7 +2151,7 @@ document.addEventListener("click", async e => {
     try{ await set(ref(db, `kantoku_meta/names/${uidOf(n)}`), n); S.me = n; lsSet("kantoku_me", n); watchMyReports(); S.view = "cal"; render(); }
     catch(err){ alert("追加に失敗しました：" + err.message); }
   }
-  else if(a === "view"){ S.menu = false; S.view = el.dataset.v; S.planEdit = null; if(S.view === "reports") S.allReports = null; if(S.view === "year") S.year = S.cursor.getFullYear(); render(); window.scrollTo(0,0); }
+  else if(a === "view"){ S.menu = false; S.view = el.dataset.v; S.planEdit = null; if(S.view === "reports") S.allReports = null; if(S.view === "genba"){ S.gReports = null; S.gGoals = null; } if(S.view === "year") S.year = S.cursor.getFullYear(); render(); window.scrollTo(0,0); }
   else if(a === "year"){ S.year = (S.year || S.cursor.getFullYear()) + Number(el.dataset.n); render(); }
   else if(a === "openmonth"){ S.cursor = new Date(S.year || S.cursor.getFullYear(), Number(el.dataset.m), 1); S.view = "cal"; render(); }
   else if(a === "month"){ S.cursor = new Date(S.cursor.getFullYear(), S.cursor.getMonth() + Number(el.dataset.n), 1); render(); }

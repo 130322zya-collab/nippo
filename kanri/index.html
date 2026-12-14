@@ -315,6 +315,7 @@ window.addEventListener('unhandledrejection', function(e){
     <button class="tab-btn" id="tbtn-video">動画</button>
     <button class="tab-btn" id="tbtn-meeting">議事録</button>
     <button class="tab-btn" id="tbtn-tejun">手順書</button>
+    <button class="tab-btn" id="tbtn-genba">片付け・週目標</button>
     <a class="tab-btn" href="../kantoku/#reports" style="text-decoration:none;display:inline-block">監督日報を開く</a>
   </div>
 
@@ -545,6 +546,16 @@ window.addEventListener('unhandledrejection', function(e){
       <div id="tejun-count" style="font-size:12px;color:#9aa5b1"></div>
     </div>
     <div id="tejun-list"></div>
+  </div>
+
+  <div id="tab-genba" style="display:none">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">片付けと週目標の数字
+        <span class="dc-nav"><button type="button" id="gb-prev" aria-label="前の月">‹</button><b id="gb-month"></b><button type="button" id="gb-next" aria-label="次の月">›</button></span>
+      </div>
+      <div style="font-size:13px;color:#6b7785;line-height:1.6">採点と週目標の登録は <a href="../kantoku/#genba" style="color:#1f4e7a;font-weight:700">監督日報の「片付け採点・週目標」</a> で行います。</div>
+    </div>
+    <div id="genba-body"></div>
   </div>
 
   <div id="tab-meeting" style="display:none">
@@ -1759,10 +1770,10 @@ async function saveMeeting(){
 
 let eduLoaded=false;
 function switchTab(tab){
-  ["summary","logs","edu","karte","video","meeting","tejun"].forEach(t=>{
+  ["summary","logs","edu","karte","video","meeting","tejun","genba"].forEach(t=>{
     document.getElementById("tab-"+t).style.display=t===tab?"block":"none";
   });
-  ["summary","logs","edu","karte","video","meeting","tejun"].forEach(t=>{
+  ["summary","logs","edu","karte","video","meeting","tejun","genba"].forEach(t=>{
     const b=document.getElementById("tbtn-"+t);
     if(b)b.classList.toggle("active",t===tab);
   });
@@ -1770,7 +1781,70 @@ function switchTab(tab){
   if(tab==="karte")renderKarte();
   if(tab==="video")renderVideoLib();
   if(tab==="tejun")renderTejun();
+  if(tab==="genba")renderGenba();
 }
+
+// ==== 片付け・週目標（大工日報の片付け写真の点数と、監督日報の週目標） ====
+let genbaMonth=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)})();
+let weekGoalsCache=null;
+const gbPad=n=>String(n).padStart(2,"0");
+const gbMonthKey=d=>`${d.getFullYear()}-${gbPad(d.getMonth()+1)}`;
+const gbAvg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+function gbScores(mk){
+  const rows=[];
+  Object.entries(rawReportsCache||{}).forEach(([uid,days])=>Object.entries(days||{}).forEach(([d,r])=>{
+    if(!r||!d.startsWith(mk))return;
+    rows.push({uid,name:r.name||uid,site:(r.site||"").trim(),d,s:r.cleanScore&&r.cleanScore.s?Number(r.cleanScore.s):null,photos:r.clean?Object.values(r.clean).filter(Boolean).length:0});
+  }));
+  return rows;
+}
+function gbBars(list,max,fmt,colorOf){
+  if(!list.length)return '<div class="no-data">まだデータがありません</div>';
+  return `<div style="display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:8px 10px;align-items:center;font-size:14px">${list.map(x=>`<div>${esc(x.label)}</div><div style="height:20px;background:#eceee9;position:relative"><div style="position:absolute;inset:0 auto 0 0;width:${Math.max(2,x.v/max*100)}%;background:${colorOf?colorOf(x):"#1f4e7a"}"></div>${x.prev!=null?`<div style="position:absolute;top:-3px;bottom:-3px;left:${x.prev/max*100}%;border-left:3px solid #56606a"></div>`:""}</div><div style="font-weight:700;white-space:nowrap">${fmt(x)}</div>`).join("")}</div>`;
+}
+async function renderGenba(){
+  const el=document.getElementById("genba-body");
+  document.getElementById("gb-month").textContent=`${genbaMonth.getFullYear()}年${genbaMonth.getMonth()+1}月`;
+  if(weekGoalsCache===null){
+    delete el.dataset.err;
+    el.innerHTML='<div class="no-data">読み込み中...</div>';
+    try{const sn=await get(ref(db,"week_goals"));weekGoalsCache=sn.exists()?sn.val():{};}
+    catch(e){weekGoalsCache={};el.dataset.err="週目標を読み込めませんでした（Firebaseのルールに week_goals が入っているか確認してください）";}
+  }
+  const mk=gbMonthKey(genbaMonth),pm=gbMonthKey(new Date(genbaMonth.getFullYear(),genbaMonth.getMonth()-1,1));
+  const cur=gbScores(mk),prev=gbScores(pm);
+  const sc=cur.filter(x=>x.s),psc=prev.filter(x=>x.s);
+  const avg=gbAvg(sc.map(x=>x.s)),pavg=gbAvg(psc.map(x=>x.s));
+  const onSite=cur.filter(x=>x.site),photoRate=onSite.length?Math.round(onSite.filter(x=>x.photos>=3).length/onSite.length*100):null;
+  // 週目標：月曜日がこの月に入る週を集計
+  const weeks=Object.entries(weekGoalsCache||{}).sort((a,b)=>a[0].localeCompare(b[0]));
+  const items=[];weeks.forEach(([wk,sites])=>Object.values(sites||{}).forEach(g=>Object.values((g&&g.items)||{}).forEach(it=>items.push({wk,site:g.site||"",...it}))));
+  const mItems=items.filter(x=>x.wk.startsWith(mk)&&x.res);
+  const rate=mItems.length?Math.round(mItems.filter(x=>x.res==="ok").length/mItems.length*100):null;
+  const reasons={};mItems.filter(x=>x.res==="ng").forEach(x=>{const w=x.why||"理由なし";reasons[w]=(reasons[w]||0)+1});
+  const rlist=Object.entries(reasons).sort((a,b)=>b[1]-a[1]);
+  const wkRates=[...new Set(items.map(x=>x.wk))].sort().slice(-8).map(wk=>{const xs=items.filter(x=>x.wk===wk&&x.res);return{wk,label:`${+wk.slice(5,7)}/${+wk.slice(8)}週`,v:xs.length?Math.round(xs.filter(x=>x.res==="ok").length/xs.length*100):0,n:xs.length}}).filter(x=>x.n);
+  const group=(rows,key)=>{const m={};rows.forEach(x=>{const k=x[key]||"（現場なし）";(m[k]=m[k]||[]).push(x.s)});return m};
+  const byName=group(sc,"name"),pByName=group(psc,"name"),bySite=group(sc,"site"),pBySite=group(psc,"site");
+  const toList=(m,pmap)=>Object.entries(m).map(([k,a])=>({label:k,v:gbAvg(a),prev:pmap[k]?gbAvg(pmap[k]):null,n:a.length})).sort((a,b)=>b.v-a.v);
+  const kpi=(lbl,v,sub,col)=>`<div class="stat"><div class="stat-num" style="color:${col}">${v}</div><div class="stat-lbl">${lbl}</div>${sub?`<div style="font-size:12px;color:#6b7785;margin-top:2px">${sub}</div>`:""}</div>`;
+  const diff=(a,b,u,dec)=>a==null||b==null?"先月データなし":`先月比 ${a-b>=0?"▲":"▼"}${Math.abs(a-b).toFixed(dec)}${u}`;
+  const low=x=>x.v<3.5?"#c2710c":"#2f7d4f";
+  el.innerHTML=`
+    ${el.dataset.err?`<div class="card" style="color:#c2710c;font-size:13px">${esc(el.dataset.err)}</div>`:""}
+    <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(8em,1fr))">
+      ${kpi("片付け平均点",avg==null?"—":avg.toFixed(1),diff(avg,pavg,"",1),"#2f7d4f")}
+      ${kpi("片付け写真の提出率",photoRate==null?"—":photoRate+"%",`${onSite.length}日中`,"#1c2530")}
+      ${kpi("週目標の達成率",rate==null?"—":rate+"%",`${mItems.length}件の判定`,"#1f4e7a")}
+      ${kpi("遅れ理由の1位",rlist.length?`<span style="font-size:17px">${esc(rlist[0][0])}</span>`:"—",rlist.length?`${rlist[0][1]}件`:"","#c2710c")}
+    </div>
+    <div class="card" style="border-top-color:#2f7d4f"><div class="card-title">片付け点数　人ごと（縦線は先月・3.5点未満はオレンジ）</div>${gbBars(toList(byName,pByName),5,x=>`${x.v.toFixed(1)}点（${x.n}回）`,low)}</div>
+    <div class="card" style="border-top-color:#2f7d4f"><div class="card-title">片付け点数　現場ごと</div>${gbBars(toList(bySite,pBySite),5,x=>`${x.v.toFixed(1)}点（${x.n}回）`,low)}</div>
+    <div class="card"><div class="card-title">週目標の達成率（直近8週・70%未満はオレンジ）</div>${gbBars(wkRates,100,x=>`${x.v}%（${x.n}件）`,x=>x.v<70?"#c2710c":"#1f4e7a")}</div>
+    <div class="card"><div class="card-title">遅れた理由（この月）</div>${gbBars(rlist.map(([k,v])=>({label:k,v})),rlist.length?rlist[0][1]:1,x=>`${x.v}件`,()=>"#c2710c")}</div>`;
+}
+document.getElementById("gb-prev").addEventListener("click",()=>{genbaMonth=new Date(genbaMonth.getFullYear(),genbaMonth.getMonth()-1,1);renderGenba()});
+document.getElementById("gb-next").addEventListener("click",()=>{genbaMonth=new Date(genbaMonth.getFullYear(),genbaMonth.getMonth()+1,1);renderGenba()});
 
 // ==== 手順書（大工日報の「手順書に登録」でたまった対策） ====
 let tejunLoaded=false,tejunCache=[];
@@ -1811,6 +1885,8 @@ async function renderTejun(){
 
 document.getElementById("reload-btn").addEventListener("click",()=>{
   loadData();
+  weekGoalsCache=null;
+  if(document.getElementById("tab-genba").style.display!=="none")setTimeout(renderGenba,800);
   tejunLoaded=false;
   if(document.getElementById("tab-tejun").style.display!=="none")renderTejun();
   eduLoaded=false;
@@ -1819,6 +1895,7 @@ document.getElementById("reload-btn").addEventListener("click",()=>{
 document.getElementById("money-toggle").addEventListener("click",toggleMoney);
 document.getElementById("save-rate-btn").addEventListener("click",saveRate);
 document.getElementById("tbtn-summary").addEventListener("click",()=>switchTab("summary"));
+document.getElementById("tbtn-genba").addEventListener("click",()=>switchTab("genba"));
 document.getElementById("tbtn-logs").addEventListener("click",()=>switchTab("logs"));
 document.getElementById("tbtn-edu").addEventListener("click",()=>switchTab("edu"));
 document.getElementById("tbtn-karte").addEventListener("click",()=>switchTab("karte"));
