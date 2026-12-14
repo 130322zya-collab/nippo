@@ -292,6 +292,13 @@ function renderTodayPanel(body,myRecs,myEntries,totalNinku,nMiss,nLearn){
 
 let editKey=null;
 let fWeather="晴れ",fSite="",fNinku="",fMembers="",fWork="",fMisses=[],fLearn="",fNext="",fLearnPhotos=[],fMethod="zairai";
+// 片付け写真（3か所）と週目標の進み具合。cleanScoreは監督が付けた点数（大工側では消さずに残す）
+let fClean={},fGoalSite="",fGoalProg={},fCleanScore=null,weekGoals={};
+const CLEAN_SPOTS=[["sagyo","作業スペース"],["genkan","玄関の中"],["zaiko","材料置き場"]];
+const GOAL_STEPS=[0,30,50,80,100];
+const siteKeyOf=n=>String(n||"").trim().replace(/[.#$/\[\]]/g,"_");
+// その日が入っている週の月曜日（週目標のキー）
+const weekOf=k=>{const[y,m,d]=k.split("-").map(Number);const t=new Date(y,m-1,d);t.setDate(t.getDate()-((t.getDay()+6)%7));return`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
 let viewMethod="";
 let editExisted=false; // この日の日報がもう保存されているか（削除ボタンを出す） // 分析・学びタブの絞り込み（""=すべて）
 let mMethod="zairai",mBig="",mDetail="",mText="",mCause="",mRedo="",mPhotos=[];
@@ -351,7 +358,7 @@ function renderTejunList(body){
 // ==== 下書き（保存前に閉じても消えないように、この端末に自動で残す） ====
 let draftTimer=null,draftBase="";
 const draftKey=()=>`nippo_draft_${currentUser}_${editKey}`;
-const formState=()=>JSON.stringify({fWeather,fSite,fNinku,fMembers,fWork,fMisses,fLearn,fNext,fLearnPhotos,fMethod});
+const formState=()=>JSON.stringify({fWeather,fSite,fNinku,fMembers,fWork,fMisses,fLearn,fNext,fLearnPhotos,fMethod,fClean,fGoalSite,fGoalProg});
 function saveDraft(){if(!editKey)return;const st=formState();if(st===draftBase){localStorage.removeItem(draftKey());return}try{localStorage.setItem(draftKey(),JSON.stringify({ts:Date.now(),state:JSON.parse(st)}))}catch(e){}}
 function stopDraft(){if(draftTimer){clearInterval(draftTimer);draftTimer=null}}
 
@@ -518,12 +525,14 @@ function openEdit(key,opts){
   editKey=key;
   const existing=null;
   const dbRef=ref(db,`reports/${currentUser}/${key}`);
-  get(dbRef).then(snap=>{
+  const goalsP=get(ref(db,`week_goals/${weekOf(key)}`)).then(s=>s.exists()?s.val():{}).catch(()=>null);
+  get(dbRef).then(async snap=>{
     const r=snap.exists()?snap.val():{};
     editExisted=snap.exists();
     fWeather=r.weather||"晴れ";fSite=r.site||currentSite;fNinku=r.ninku!=null?String(r.ninku):"";
     fMembers=r.members||"";fWork=r.work||"";fMisses=Array.isArray(r.misses)?r.misses:[];
     fLearn=r.learn||"";fNext=r.next||"";fLearnPhotos=Array.isArray(r.learnPhotos)?r.learnPhotos:[];
+    fClean=r.clean&&typeof r.clean==="object"?{...r.clean}:{};fGoalSite=r.goalSite||"";fGoalProg=r.goalProg&&typeof r.goalProg==="object"?{...r.goalProg}:{};fCleanScore=r.cleanScore||null;
     fMethod=r.method||methodOfSite(fSite)||localStorage.getItem("nippo_method")||"zairai";
     if(!snap.exists()&&opts.copyFrom){const c=opts.copyFrom;fSite=c.site||fSite;fMembers=c.members||"";fNinku=c.ninku!=null?String(c.ninku):"";fMethod=c.method||fMethod;fWeather=c.weather||fWeather;setTimeout(()=>showToast("前回の現場・メンバー・人工を入れました"),300);}
     const initM=fMethod;
@@ -531,9 +540,12 @@ function openEdit(key,opts){
     mBig=fb;mDetail=(cats[fb]&&cats[fb][0])||"";mText="";mCause="";mRedo="";mPhotos=[];
     draftBase=formState();
     try{const d=JSON.parse(localStorage.getItem(draftKey())||"null");
-      if(d&&d.state&&d.ts>(r.updated||0)){const t=d.state;fWeather=t.fWeather;fSite=t.fSite;fNinku=t.fNinku;fMembers=t.fMembers;fWork=t.fWork;fMisses=t.fMisses||[];fLearn=t.fLearn;fNext=t.fNext;fLearnPhotos=t.fLearnPhotos||[];if(t.fMethod){fMethod=t.fMethod;mMethod=t.fMethod;}setTimeout(()=>showToast("下書きを復元しました"),300)}
+      if(d&&d.state&&d.ts>(r.updated||0)){const t=d.state;fWeather=t.fWeather;fSite=t.fSite;fNinku=t.fNinku;fMembers=t.fMembers;fWork=t.fWork;fMisses=t.fMisses||[];fLearn=t.fLearn;fNext=t.fNext;fLearnPhotos=t.fLearnPhotos||[];if(t.fClean)fClean=t.fClean;if(t.fGoalSite!=null)fGoalSite=t.fGoalSite;if(t.fGoalProg)fGoalProg=t.fGoalProg;if(t.fMethod){fMethod=t.fMethod;mMethod=t.fMethod;}setTimeout(()=>showToast("下書きを復元しました"),300)}
       else if(d)localStorage.removeItem(draftKey());
     }catch(e){}
+    weekGoals=await goalsP;
+    // 現場名が監督の登録と同じなら、その現場の目標を自動で選ぶ
+    if(!fGoalSite&&weekGoals&&weekGoals[siteKeyOf(fSite)])fGoalSite=siteKeyOf(fSite);
     stopDraft();draftTimer=setInterval(saveDraft,1500);
     renderEdit();
   });
@@ -718,6 +730,62 @@ function renderEdit(){
   const nextTA=textarea(fNext,"明日やること・注意点",2,v=>{fNext=v});
   body.appendChild(sectionCard("4","明日やること・申し送り",C.sub,nextTA));
 
+  // ==== 片付け写真（3か所・必須） ====
+  function renderCleanSection(){
+    const n=CLEAN_SPOTS.filter(([k])=>fClean[k]).length;
+    const sec=sectionCard("5",`片付け写真（必須・${n}/3枚）`,C.green);
+    sec.appendChild(mk("div",{style:{fontSize:13,color:C.sub,marginBottom:10,lineHeight:1.6}},"帰る前に3か所を撮ります。そろわないと保存できません。監督が1〜5点で採点します。"));
+    const grid=mk("div",{style:{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8}});
+    CLEAN_SPOTS.forEach(([k,lab])=>{
+      const url=fClean[k];
+      const box=mk("div",{style:{position:"relative",aspectRatio:"4/3",border:`2px ${url?"solid":"dashed"} ${url?C.green:C.line}`,borderRadius:6,overflow:"hidden",background:"#fbfbf8",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}});
+      const inp=mk("input",{type:"file",accept:"image/*",style:{display:"none"}});
+      inp.addEventListener("change",async e=>{
+        const file=e.target.files[0];if(!file)return;inp.value="";
+        showToast("アップロード中…");
+        try{const old=fClean[k];fClean[k]=await uploadPhoto(file,`${currentUser}/${editKey}/clean`);if(old)deletePhotoByUrl(old);showToast("写真を追加しました")}
+        catch(err){showToast("アップロードに失敗しました")}
+        sec.replaceWith(renderCleanSection());
+      });
+      if(url){
+        box.appendChild(mk("img",{src:url,class:"photo-thumb-img",style:{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"cover"},onClick:()=>openLightbox(url)}));
+        box.appendChild(mk("button",{type:"button",style:{position:"absolute",right:"4px",top:"4px",background:"rgba(255,255,255,.92)",color:C.navy,border:"none",borderRadius:4,padding:"3px 7px",fontSize:11,fontWeight:700,cursor:"pointer"},onClick:e=>{e.stopPropagation();inp.click()}},"撮り直す"));
+      }else box.addEventListener("click",()=>inp.click());
+      box.appendChild(mk("span",{style:{position:url?"absolute":"static",left:0,right:0,bottom:0,background:url?"rgba(0,0,0,.6)":"transparent",color:url?"#fff":C.sub,fontSize:12,fontWeight:700,textAlign:"center",padding:"3px 2px"}},url?`✓ ${lab}`:`📷 ${lab}`));
+      box.appendChild(inp);grid.appendChild(box);
+    });
+    sec.appendChild(grid);
+    if(fCleanScore&&fCleanScore.s)sec.appendChild(mk("div",{style:{marginTop:10,fontSize:14,fontWeight:700,color:C.green}},`監督の採点：${fCleanScore.s}点${fCleanScore.by?`（${fCleanScore.by}）`:""}`));
+    return sec;
+  }
+  body.appendChild(renderCleanSection());
+
+  // ==== 今週の目標（監督が月曜に登録したもの） ====
+  function renderGoalSection(){
+    const sec=sectionCard("6","今週の目標はどこまで？",C.navy);
+    if(weekGoals===null){sec.appendChild(mk("div",{style:{fontSize:13,color:C.amber}},"目標を読み込めませんでした。電波を確認してください。"));return sec}
+    const list=Object.entries(weekGoals||{}).filter(([,g])=>g&&g.items&&Object.keys(g.items).length);
+    if(!list.length){sec.appendChild(mk("div",{style:{fontSize:13,color:C.sub}},"今週の目標はまだ登録されていません（監督が監督日報で登録します）。"));return sec}
+    if(list.length>1||!fGoalSite){
+      sec.appendChild(label("どの現場の目標？"));
+      const row=mk("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginBottom:10}});
+      list.forEach(([k,g])=>row.appendChild(mk("button",{type:"button",style:{background:fGoalSite===k?C.navy:"#fff",color:fGoalSite===k?"#fff":C.navy,border:`1.5px solid ${C.navy}`,borderRadius:6,padding:"8px 12px",fontSize:13,fontWeight:700,cursor:"pointer"},onClick:()=>{fGoalSite=fGoalSite===k?"":k;sec.replaceWith(renderGoalSection())}},g.site||k)));
+      sec.appendChild(row);
+    }
+    const g=weekGoals[fGoalSite];
+    if(!g||!g.items){return sec}
+    Object.entries(g.items).sort((a,b)=>(a[1].at||0)-(b[1].at||0)).forEach(([id,it])=>{
+      const w=mk("div",{style:{borderTop:`1px solid ${C.line}`,padding:"10px 0"}});
+      w.appendChild(mk("div",{style:{fontSize:15,fontWeight:700}},it.t||""));
+      if(it.res)w.appendChild(mk("div",{style:{fontSize:12,fontWeight:700,color:it.res==="ok"?C.green:C.amber,marginTop:2}},it.res==="ok"?"監督の判定：達成":`監督の判定：未達（${it.why||"理由なし"}）`));
+      const row=mk("div",{style:{display:"flex",gap:5,flexWrap:"wrap",marginTop:8}});
+      GOAL_STEPS.forEach(v=>{const on=fGoalProg[id]===v;row.appendChild(mk("button",{type:"button",style:{minWidth:"52px",background:on?C.navy:"#fff",color:on?"#fff":C.ink,border:`1.5px solid ${on?C.navy:C.line}`,borderRadius:6,padding:"8px 6px",fontSize:13,fontWeight:700,cursor:"pointer"},onClick:()=>{fGoalProg[id]=v;sec.replaceWith(renderGoalSection())}},v===100?"完了":`${v}%`))});
+      w.appendChild(row);sec.appendChild(w);
+    });
+    return sec;
+  }
+  body.appendChild(renderGoalSection());
+
   const saveBtn=mk("button",{class:"hm-key",style:{justifyContent:"center",marginTop:"8px"},onClick:async()=>{
     // 「＋ このミスを追加」を押し忘れたミスを取りこぼさない
     if(mText.trim()){
@@ -727,8 +795,14 @@ function renderEdit(){
       }
       mText="";mCause="";mRedo="";mPhotos=[];
     }
+    // 今日以降の現場の日報は、片付け写真が3枚そろわないと保存しない（過去の日報を直すときは止めない）
+    const nClean=CLEAN_SPOTS.filter(([k])=>fClean[k]).length;
+    if(editKey>=todayKey()&&(fSite||"").trim()&&nClean<3){showToast(`片付け写真があと${3-nClean}枚必要です`);return}
     saveBtn.disabled=true;saveBtn.textContent="保存中…";
-    const data={weather:fWeather,site:fSite,method:fMethod,ninku:fNinku,members:fMembers,work:fWork,misses:fMisses,learn:fLearn,learnPhotos:fLearnPhotos,next:fNext,updated:Date.now(),name:currentUser};
+    const gp={};if(fGoalSite&&weekGoals&&weekGoals[fGoalSite]&&weekGoals[fGoalSite].items)Object.keys(weekGoals[fGoalSite].items).forEach(id=>{if(fGoalProg[id]!=null)gp[id]=fGoalProg[id]});
+    const data={weather:fWeather,site:fSite,method:fMethod,ninku:fNinku,members:fMembers,work:fWork,misses:fMisses,learn:fLearn,learnPhotos:fLearnPhotos,next:fNext,updated:Date.now(),name:currentUser,clean:fClean,goalSite:fGoalSite,goalProg:gp};
+    // 書いている間に監督が採点していても消さないよう、保存直前に最新の点数を読み直す
+    try{const cs=await get(ref(db,`reports/${currentUser}/${editKey}/cleanScore`));if(cs.exists())data.cleanScore=cs.val();else if(fCleanScore)data.cleanScore=fCleanScore;}catch(e){if(fCleanScore)data.cleanScore=fCleanScore;}
     try{
       localStorage.setItem("nippo_method",fMethod);
       const nm=(fSite||"").trim();
@@ -751,7 +825,7 @@ function renderEdit(){
         const snap=await get(ref(db,`reports/${currentUser}/${editKey}`));
         const old=snap.exists()?snap.val():{};
         await set(ref(db,`reports/${currentUser}/${editKey}`),null);
-        const urls=[...(old.learnPhotos||[]),...((old.misses||[]).flatMap(m=>m.photos||[]))];
+        const urls=[...(old.learnPhotos||[]),...((old.misses||[]).flatMap(m=>m.photos||[])),...Object.values(old.clean||{})];
         urls.forEach(deletePhotoByUrl);
       }catch(e){delBtn.disabled=false;delBtn.textContent="この日の日報を削除";showToast("削除できませんでした。電波を確認してもう一度");return;}
       stopDraft();try{localStorage.removeItem(draftKey())}catch(e){}
